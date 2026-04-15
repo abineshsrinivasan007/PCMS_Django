@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+
+{% block title %}API Hit Counts | ConfigHub{% endblock %}
+
+{% block content %}
+<div class="px-6 py-5">
+    <div class="mb-8 flex items-start justify-between">
+        <div>
+            <h1 class="text-2xl font-black text-gray-900 tracking-tight">API Hit Counts</h1>
+            <p class="text-[11px] text-gray-500 font-medium mt-1 uppercase tracking-widest">
+                Real-time API usage and requests per project
+            </p>
+        </div>
+        <div class="bg-indigo-50 border border-indigo-100 px-4 py-2 rounded-xl text-right">
+            <div class="text-xs font-bold text-indigo-400 uppercase tracking-widest">TOTAL WORKSPACE HITS</div>
+            <div class="text-2xl font-black text-indigo-600 leading-none mt-1">{{ total_hits }}</div>
+        </div>
+    </div>
+
+    <!-- Usage List -->
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
+        <div class="px-6 py-4 border-b border-gray-50 bg-gray-50/50 flex items-center justify-between">
+            <h2 class="text-[10px] font-black text-gray-900 uppercase tracking-[0.2em] flex items-center gap-2">
+                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                Third-Party API Usage By Project
+            </h2>
+        </div>
+
+        <table class="w-full text-left">
+            <thead>
+                <tr class="text-[10px] font-black text-gray-400 uppercase tracking-widest border-b border-gray-50 bg-white">
+                    <th class="px-6 py-3 font-medium w-16">Rank</th>
+                    <th class="px-6 py-3 font-medium">Project</th>
+                    <th class="px-6 py-3 font-medium">Third-Party APIs Tracked</th>
+                    <th class="px-6 py-3 text-right font-medium">Appx Hits</th>
+                    <th class="px-6 py-3 font-medium w-1/3">Traffic Share</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-50 bg-white">
+                {% for item in project_hits %}
+                <tr class="hover:bg-gray-50/30 transition-all">
+                    <td class="px-6 py-4">
+                        <div class="w-6 h-6 flex items-center justify-center rounded-md text-[10px] font-black border {% if forloop.counter == 1 %}bg-indigo-600 border-indigo-600 text-white{% elif forloop.counter == 2 %}bg-gray-800 border-gray-800 text-white{% elif forloop.counter == 3 %}bg-gray-500 border-gray-500 text-white{% else %}bg-gray-50 border-gray-200 text-gray-500{% endif %}">
+                            {{ forloop.counter }}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <a href="{% url 'project_detail' item.project.slug %}" class="text-sm font-bold text-gray-900 hover:text-indigo-600 transition-colors">
+                            {{ item.project.name }}
+                        </a>
+                        <div class="text-[10px] text-gray-400 uppercase tracking-widest font-bold mt-0.5">{{ item.project.slug }}</div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="flex flex-wrap gap-2">
+                            {% for service in item.services %}
+                            <span class="inline-flex items-center gap-1.5 px-2 py-1 bg-amber-50 border border-amber-100 rounded text-[10px] font-bold uppercase tracking-widest text-amber-700">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                {{ service }}
+                            </span>
+                            {% endfor %}
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 text-right">
+                        <div class="text-lg font-black text-gray-900">{{ item.hits }}</div>
+                        <div class="text-[9px] text-gray-400 font-medium uppercase tracking-widest">Pipeline Runs</div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="flex flex-col gap-1.5">
+                            <div class="text-[10px] font-bold text-gray-500 text-right uppercase tracking-widest">
+                                {% if total_hits > 0 %}{% widthratio item.hits total_hits 100 %}%{% else %}0%{% endif %}
+                            </div>
+                            <div class="w-full bg-gray-100 rounded-full h-1.5">
+                                <div class="{% if forloop.counter == 1 %}bg-indigo-500{% elif forloop.counter == 2 %}bg-gray-800{% elif forloop.counter == 3 %}bg-gray-500{% else %}bg-gray-300{% endif %} h-1.5 rounded-full" style="width: {% if total_hits > 0 %}{% widthratio item.hits total_hits 100 %}%{% else %}0%{% endif %}"></div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="px-6 py-12 text-center">
+                        <div class="w-12 h-12 bg-gray-50 rounded-xl flex items-center justify-center mx-auto mb-3">
+                            <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                        </div>
+                        <div class="text-sm font-bold text-gray-900">No Projects Using API Keys</div>
+                        <div class="text-[11px] text-gray-500 font-medium mt-1 uppercase tracking-widest">Connect third-party API Keys to projects to see tracking here.</div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

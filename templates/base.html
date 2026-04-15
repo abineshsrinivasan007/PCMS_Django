@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}ConfigHub{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml"
+        href="data:image/svg+xml,%3Csvg viewBox='0 0 64 64' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cdefs%3E%3ClinearGradient id='tabGradLarge' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' style='stop-color:%233B82F6' /%3E%3Cstop offset='100%25' style='stop-color:%231E40AF' /%3E%3C/linearGradient%3E%3C/defs%3E%3Cg transform='scale(1.25) translate(-6, -6)'%3E%3Cpath d='M 16 24 L 24 20 L 24 32 L 16 36 Z' fill='%234B5563' opacity='0.8' /%3E%3Cpath d='M 16 24 L 12 28 L 12 40 L 16 36 Z' fill='%231F2937' /%3E%3Cpath d='M 24 20 L 32 16 L 32 28 L 24 32 Z' fill='%234B5563' /%3E%3Cpath d='M 24 32 L 32 28 L 40 32 L 32 36 Z' fill='url(%23tabGradLarge)' /%3E%3Cpath d='M 24 32 L 16 36 L 24 40 L 32 36 Z' fill='%233B82F6' /%3E%3Cpath d='M 32 16 L 40 12 L 40 24 L 32 28 Z' fill='%236B7280' /%3E%3Cpath d='M 32 28 L 40 24 L 48 28 L 40 32 Z' fill='%234B5563' /%3E%3Cpath d='M 40 32 L 48 28 L 48 40 L 40 44 Z' fill='%231F2937' /%3E%3Cpath d='M 16 36 L 24 40 L 24 48 L 16 44 Z' fill='%234B5563' /%3E%3Cpath d='M 24 40 L 32 36 L 40 40 L 32 44 Z' fill='%233B82F6' opacity='0.9' /%3E%3Cpath d='M 32 44 L 40 40 L 48 44 L 40 48 Z' fill='%231E40AF' /%3E%3C/g%3E%3C/svg%3E">
+    <script>
+        function toggleModal(id) {
+            const modal = document.getElementById(id);
+            if (modal.classList.contains('hidden')) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                document.body.classList.add('overflow-hidden');
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                document.body.classList.remove('overflow-hidden');
+            }
+        }
+
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #e2e8f0;
+            border-radius: 99px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #cbd5e1;
+        }
+
+        @keyframes floatSlow {
+
+            0%,
+            100% {
+                transform: translateY(0px) translateX(0px);
+            }
+
+            50% {
+                transform: translateY(50px) translateX(30px);
+            }
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes wave-animation {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes wave-scale {
+            0% {
+                transform: scale(0.8);
+                opacity: 1;
+            }
+
+            100% {
+                transform: scale(1.6);
+                opacity: 0;
+            }
+        }
+
+        .animate-wave-pulse {
+            animation: wave-scale 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        .form-slide-in {
+            animation: slideUp 0.6s ease-out;
+        }
+
+        .login-left::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(59, 130, 246, 0.1) 0%, transparent 70%);
+            border-radius: 50%;
+            animation: floatSlow 20s ease-in-out infinite;
+        }
+
+        .login-left::after {
+            content: '';
+            position: absolute;
+            bottom: -30%;
+            left: -30%;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(99, 102, 241, 0.08) 0%, transparent 70%);
+            border-radius: 50%;
+            animation: floatSlow 25s ease-in-out infinite reverse;
+        }
+
+        .login-right::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image:
+                radial-gradient(circle at 20% 50%, rgba(59, 130, 246, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(99, 102, 241, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .text-glow {
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.2);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 3px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+        }
+    </style>
+    {% block extra_head %}{% endblock %}
+</head>
+
+<body class="bg-gray-50 min-h-screen">
+    {% if user.is_authenticated %}
+    <!-- Sidebar -->
+    <aside class="fixed left-0 top-0 h-screen w-56 bg-gray-950 flex flex-col z-30">
+        <div class="px-5 py-5 border-b border-gray-800">
+            <div class="flex items-center gap-3">
+                <svg viewBox="0 0 64 64" class="w-9 h-9" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="logoGradientAside" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" style="stop-color: #3B82F6; stop-opacity: 1" />
+                            <stop offset="100%" style="stop-color: #1E40AF; stop-opacity: 1" />
+                        </linearGradient>
+                    </defs>
+                    <path d="M 16 24 L 24 20 L 24 32 L 16 36 Z" fill="#4B5563" opacity="0.8" />
+                    <path d="M 16 24 L 12 28 L 12 40 L 16 36 Z" fill="#1F2937" />
+                    <path d="M 24 20 L 32 16 L 32 28 L 24 32 Z" fill="#4B5563" />
+                    <path d="M 24 32 L 32 28 L 40 32 L 32 36 Z" fill="url(#logoGradientAside)" />
+                    <path d="M 24 32 L 16 36 L 24 40 L 32 36 Z" fill="#3B82F6" />
+                    <path d="M 32 16 L 40 12 L 40 24 L 32 28 Z" fill="#6B7280" />
+                    <path d="M 32 28 L 40 24 L 48 28 L 40 32 Z" fill="#4B5563" />
+                    <path d="M 40 32 L 48 28 L 48 40 L 40 44 Z" fill="#1F2937" />
+                    <path d="M 16 36 L 24 40 L 24 48 L 16 44 Z" fill="#4B5563" />
+                    <path d="M 24 40 L 32 36 L 40 40 L 32 44 Z" fill="#3B82F6" opacity="0.9" />
+                    <path d="M 32 44 L 40 40 L 48 44 L 40 48 Z" fill="#1E40AF" />
+                </svg>
+                <span class="text-white font-extrabold text-base tracking-tight text-glow">ConfigHub</span>
+            </div>
+        </div>
+        <nav class="flex-1 overflow-y-auto py-4 px-3 custom-scrollbar">
+            <div class="mb-5">
+                <div class="text-[10px] font-semibold text-gray-500 uppercase tracking-widest px-2 mb-1.5">Main</div>
+                <a href="{% url 'dashboard' %}"
+                    class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all mb-0.5 {% if request.resolver_match.url_name == 'dashboard' %}bg-white/10 text-white font-medium shadow-[0_0_15px_rgba(255,255,255,0.05)]{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">
+                    <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z">
+                        </path>
+                    </svg>
+                    Dashboard
+                </a>
+            </div>
+            <div class="mb-5">
+                <div class="text-[10px] font-semibold text-gray-500 uppercase tracking-widest px-2 mb-1.5">Manage</div>
+                <a href="{% url 'projects' %}"
+                    class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all mb-0.5 {% if 'projects' in request.resolver_match.url_name or 'project_detail' in request.resolver_match.url_name or 'version_detail' in request.resolver_match.url_name %}bg-white/10 text-white font-medium shadow-[0_0_15px_rgba(255,255,255,0.05)]{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">
+                    <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10">
+                        </path>
+                    </svg>
+                    Projects
+                </a>
+                <a href="{% url 'api_keys' %}"
+                    class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all mb-0.5 {% if 'api_keys' in request.resolver_match.url_name %}bg-white/10 text-white font-medium shadow-[0_0_15px_rgba(255,255,255,0.05)]{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">
+                    <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z">
+                        </path>
+                    </svg>
+                    API Keys
+                </a>
+                <a href="{% url 'manage_templates' %}"
+                    class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all mb-0.5 {% if 'manage_templates' in request.resolver_match.url_name %}bg-white/10 text-white font-medium shadow-[0_0_15px_rgba(255,255,255,0.05)]{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">
+                    <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z">
+                        </path>
+                    </svg>
+                    Templates
+                </a>
+                <a href="{% url 'credential_management' %}"
+                    class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all mb-0.5 {% if 'credential_management' in request.resolver_match.url_name %}bg-white/10 text-white font-medium shadow-[0_0_15px_rgba(255,255,255,0.05)]{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">
+                    <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z">
+                        </path>
+                    </svg>
+                    Credential Management
+                </a>
+            </div>
+            <div class="mb-5">
+                <div class="text-[10px] font-semibold text-gray-500 uppercase tracking-widest px-2 mb-1.5">Reports</div>
+                <a href="{% url 'hit_count' %}"
+                    class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all mb-0.5 {% if 'hit_count' in request.resolver_match.url_name %}bg-white/10 text-white font-medium shadow-[0_0_15px_rgba(255,255,255,0.05)]{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">
+                    <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
+                    </svg>
+                    API Hit Counts
+                </a>
+                <a href="{% url 'analytics' %}"
+                    class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all mb-0.5 {% if 'analytics' in request.resolver_match.url_name %}bg-white/10 text-white font-medium shadow-[0_0_15px_rgba(255,255,255,0.05)]{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">
+                    <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z">
+                        </path>
+                    </svg>
+                    Analytics
+                </a>
+                <a href="{% url 'audit_logs' %}"
+                    class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all mb-0.5 {% if 'audit_logs' in request.resolver_match.url_name %}bg-white/10 text-white font-medium shadow-[0_0_15px_rgba(255,255,255,0.05)]{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">
+                    <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
+                        </path>
+                    </svg>
+                    Audit Logs
+                </a>
+            </div>
+            <div class="mb-5">
+                <div class="text-[10px] font-semibold text-gray-500 uppercase tracking-widest px-2 mb-1.5">System</div>
+                <a href="{% url 'team' %}"
+                    class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all mb-0.5 {% if 'team' in request.resolver_match.url_name %}bg-white/10 text-white font-medium shadow-[0_0_15px_rgba(255,255,255,0.05)]{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">
+                    <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    Team
+                </a>
+            </div>
+        </nav>
+        <div class="px-3 py-4 border-t border-gray-800 bg-gray-950/50 backdrop-blur-sm">
+            <div
+                class="flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-white/5 cursor-pointer transition-colors group">
+                <div
+                    class="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white text-xs font-bold shadow-lg shadow-blue-900/40 group-hover:scale-105 transition-transform">
+                    {{ user.username|slice:":2"|upper }}
+                </div>
+                <div class="flex-1 overflow-hidden">
+                    <div class="text-xs font-semibold text-white truncate">{{ user.username|capfirst }}</div>
+                    <div class="text-[10px] text-gray-500">Super Admin</div>
+                </div>
+                <div class="text-gray-600 text-[10px] group-hover:text-gray-400 transition-colors">⚙</div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Topbar -->
+    <header
+        class="fixed top-0 left-56 right-0 h-14 bg-white border-b border-gray-200 flex items-center justify-between px-6 z-20">
+        <div>
+            <div class="text-sm font-semibold text-gray-900">{% block page_title %}{% endblock %}</div>
+            <div class="text-[11px] text-gray-400 font-mono">{% block page_path %}{% endblock %}</div>
+        </div>
+        <div class="flex items-center gap-3">
+
+            <form action="{% url 'logout' %}" method="post">
+                {% csrf_token %}
+                <button type="submit"
+                    class="text-xs text-gray-500 border border-gray-200 px-3 py-1.5 rounded-lg hover:bg-gray-50">Sign
+                    out</button>
+            </form>
+        </div>
+    </header>
+
+    <main class="ml-56 pt-14">
+        {% block content %}{% endblock %}
+    </main>
+    {% else %}
+    {% block simple_content %}{% endblock %}
+    {% endif %}
+
+    {% block scripts %}{% endblock %}
+    {% block extra_js %}{% endblock %}
+</body>
+
+</html>

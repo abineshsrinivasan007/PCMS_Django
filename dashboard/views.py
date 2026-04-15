@@ -1,0 +1,1415 @@
+from django.shortcuts import render, get_object_or_404, redirect
+from django.urls import reverse
+from django.db import IntegrityError
+from django.views.generic import ListView, DetailView, TemplateView
+from .models import Project, Version, ApiKey, Config, Client, AuditLog, ConfigTemplate, SiteCredential
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.csrf import csrf_exempt
+from django.contrib import messages
+from django.utils.text import slugify
+from django.utils import timezone
+from datetime import timedelta
+
+
+def mask_secret(value):
+    if not value:
+        return ''
+    if len(value) <= 8:
+        return '••••••••'
+    prefix = value[:7] if value.startswith('sk_') else value[:4]
+    suffix = value[-4:]
+    return f"{prefix}****{suffix}"
+
+class DashboardView(LoginRequiredMixin, TemplateView):
+    template_name = 'dashboard/dashboard.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        projects = Project.objects.all()
+        clients = Client.objects.all()
+        api_keys = ApiKey.objects.all()
+        
+        context['projects'] = projects
+        context['clients'] = clients
+        context['active_keys_count'] = api_keys.filter(status='active').count()
+        context['total_projects_count'] = projects.count()
+        context['active_projects_count'] = projects.filter(status='active').count()
+        context['total_templates'] = ConfigTemplate.objects.count()
+        context['total_users'] = 75  # Matching the requested layout
+        context['active_users'] = 1  # Matching the requested layout
+        context['audit_logs'] = AuditLog.objects.order_by('-timestamp')[:5]
+        context['recent_activity'] = AuditLog.objects.order_by('-timestamp')[:6]
+        
+        # Dynamic analytics based on selected range (7, 30, 90)
+        days_range = int(self.request.GET.get('range', '7'))
+        today = timezone.now().date()
+        analytics_daily = []
+        points = []
+        
+        # Adjust step to avoid a crowded graph for 30/90 days
+        step = 1 if days_range <= 7 else (5 if days_range <= 30 else 10)
+        
+        # VIEWBOX WIDTH is 700. We divide 700 by the number of days to get the X step.
+        x_step = 700 / (days_range - 1) if days_range > 1 else 700
+        
+        for i in range(days_range - 1, -1, -step):
+            date = today - timedelta(days=i)
+            day_label = date.strftime('%b %d') if days_range > 7 else date.strftime('%a')
+            count = AuditLog.objects.filter(timestamp__date=date, action='fetched').count()
+            
+            # Scale height (0-100)
+            height = 20 + min(count * 5, 80) if count > 0 else 10
+            
+            analytics_daily.append({
+                'day': day_label,
+                'requests': count,
+                'height': height
+            })
+            
+            # Calculate X coordinate based on index
+            x_pos = (days_range - 1 - i) * x_step
+            points.append(f"{x_pos},{100-height}")
+
+        context['analytics_daily'] = analytics_daily
+        context['current_range'] = days_range
+        
+        # Build the dynamic SVG Path (The Curve)
+        if points:
+            context['chart_path'] = " L ".join(points)
+            # Area path needs to close at the bottom
+            context['area_path'] = f"M {points[0]} L " + " L ".join(points) + f" L 600,100 L 0,100 Z"
+        
+        from django.db.models import Sum, Count, Q
+        context['total_projects'] = Project.objects.count()
+        context['upcoming_projects'] = projects.filter(status='upcoming').count()
+        context['beta_projects'] = projects.filter(status='beta').count()
+        context['development_versions'] = Version.objects.filter(status='development').count()
+        context['beta_versions'] = Version.objects.filter(status='beta').count()
+        context['total_templates'] = ConfigTemplate.objects.count()
+        context['templates'] = ConfigTemplate.objects.all()[:4]
+        context['total_keys'] = ApiKey.objects.count()
+        context['active_projects'] = projects.filter(status='active').count()
+        context['recent_activity'] = AuditLog.objects.all().order_by('-timestamp')[:5]
+
+        # ── Per-project activity count (all audit events mentioning the project) ──
+        per_project_hits = []
+        for p in projects:
+            hits = AuditLog.objects.filter(
+                detail__icontains=p.name
+            ).count()
+            per_project_hits.append({'project': p, 'hits': hits})
+
+        # Sort descending and compute percentage bar widths
+        per_project_hits.sort(key=lambda x: x['hits'], reverse=True)
+        max_hits = per_project_hits[0]['hits'] if per_project_hits else 1
+        if max_hits == 0:
+            max_hits = 1  # avoid division by zero
+        for entry in per_project_hits:
+            entry['pct'] = round((entry['hits'] / max_hits) * 100)
+        context['per_project_hits'] = per_project_hits
+
+        # Total activity = all audit log entries
+        total_activity = AuditLog.objects.count()
+        context['total_hits'] = f"{total_activity:,}"
+        context['total_hits_raw'] = total_activity
+        context['weekly_requests'] = f"{total_activity:,}"
+
+        return context
+
+class ProjectListView(LoginRequiredMixin, ListView):
+    model = Project
+    template_name = 'dashboard/projects.html'
+    context_object_name = 'projects'
+
+    def get_queryset(self):
+        queryset = Project.objects.all()
+        q = self.request.GET.get('q')
+        status = self.request.GET.get('status')
+        
+        from django.db.models import Q
+        
+        if q:
+            queryset = queryset.filter(
+                Q(name__icontains=q) | 
+                Q(description__icontains=q)
+            )
+        
+        if status:
+            queryset = queryset.filter(status=status)
+            
+        return queryset.order_by('-created_at')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # Provide all external API keys so the create-project modal can assign them
+        context['all_api_keys'] = ApiKey.objects.all().order_by('service', 'key_name')
+        return context
+
+class ProjectDetailView(LoginRequiredMixin, DetailView):
+    model = Project
+    template_name = 'dashboard/project_detail.html'
+    context_object_name = 'project'
+    slug_url_kwarg = 'slug'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        project = self.get_object()
+        context['versions'] = project.versions.all().order_by('-created_at')
+        
+        context['all_clients'] = Client.objects.all()
+        context['total_clients'] = project.clients.count()
+        context['linked_api_keys'] = project.linked_api_keys()
+        context['version_api_keys'] = project.version_api_keys()
+        context['api_keys_count'] = project.api_key_count
+        context['linked_api_keys_count'] = context['linked_api_keys'].count()
+        context['version_api_keys_count'] = context['version_api_keys'].count()
+        
+        return context
+
+
+@login_required
+def project_activity(request, slug):
+    """
+    Per-project change history with diff view.
+    Shows all Config/ApiKey/Version changes scoped to one project,
+    with filters for entity type, action, version, and date range.
+    """
+    project = get_object_or_404(Project, slug=slug)
+
+    # ── Filters from query params ──────────────────────────────────
+    entity_filter  = request.GET.get('entity', '')
+    action_filter  = request.GET.get('action', '')
+    version_filter = request.GET.get('version', '')
+    days_filter    = request.GET.get('days', '30')
+
+    logs = AuditLog.objects.filter(project=project).select_related('version')
+
+    if entity_filter:
+        logs = logs.filter(entity=entity_filter)
+    if action_filter:
+        logs = logs.filter(action=action_filter)
+    if version_filter:
+        logs = logs.filter(version__id=version_filter)
+    if days_filter.isdigit():
+        cutoff = timezone.now() - timedelta(days=int(days_filter))
+        logs = logs.filter(timestamp__gte=cutoff)
+
+    logs = logs.order_by('-timestamp')
+
+    # ── Pagination ─────────────────────────────────────────────────
+    from django.core.paginator import Paginator
+    paginator = Paginator(logs, 25)
+    page_number = request.GET.get('page', 1)
+    page_obj = paginator.get_page(page_number)
+
+    # ── Summary stats ──────────────────────────────────────────────
+    all_logs = AuditLog.objects.filter(project=project)
+    stats = {
+        'total':   all_logs.count(),
+        'created': all_logs.filter(action='created').count(),
+        'updated': all_logs.filter(action='updated').count(),
+        'deleted': all_logs.filter(action='deleted').count(),
+    }
+
+    return render(request, 'dashboard/project_activity.html', {
+        'project':        project,
+        'versions':       project.versions.all().order_by('-created_at'),
+        'page_obj':       page_obj,
+        'logs':           page_obj,
+        'stats':          stats,
+        'entity_filter':  entity_filter,
+        'action_filter':  action_filter,
+        'version_filter': version_filter,
+        'days_filter':    days_filter,
+        'entity_choices': ['Config', 'ApiKey', 'Version'],
+        'action_choices': ['created', 'updated', 'deleted'],
+    })
+
+
+class VersionDetailView(LoginRequiredMixin, DetailView):
+    model = Version
+    template_name = 'dashboard/version_detail.html'
+    context_object_name = 'version'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['api_keys'] = self.object.api_keys.all()
+        context['version_api_keys'] = self.object.api_keys.all()
+        context['linked_external_api_keys'] = self.object.project.linked_api_keys()
+        context['linked_external_api_keys_count'] = context['linked_external_api_keys'].count()
+        # Order by group_name so regroup works correctly in template
+        context['configs'] = self.object.configs.all().order_by('group_name', 'key')
+        context['existing_groups'] = self.object.configs.exclude(group_name__isnull=True).values_list('group_name', flat=True).distinct().order_by('group_name')
+        context['project'] = self.object.project
+        context['clients'] = Client.objects.all()
+        config_templates = ConfigTemplate.objects.all()
+        context['config_templates'] = config_templates
+        
+        # Prepare templates JSON for safe JS injection
+        import json
+        templates_json = {}
+        for t in config_templates:
+            templates_json[str(t.id)] = {
+                'group': t.group_name,
+                'fields': t.fields_schema
+            }
+        context['config_templates_json'] = json.dumps(templates_json)
+        
+        # Prepare the JSON structure for the "Copy JSON" feature
+        configs_dict = {c.key: c.value for c in self.object.configs.all()}
+        keys_dict = {k.key_name: k.key_value for k in self.object.api_keys.filter(status='active')}
+        
+        import json
+        context['version_json'] = json.dumps({
+            'project': self.object.project.slug,
+            'version': self.object.label,
+            'status': self.object.status,
+            'configurations': configs_dict,
+            'api_keys': keys_dict,
+        }, indent=2)
+
+        # All keys in the shared pool — used by the "Link from Pool" tab in the modal
+        context['all_api_keys'] = ApiKey.objects.all().order_by('service', 'key_name')
+        
+        return context
+
+class ClientListView(LoginRequiredMixin, ListView):
+    model = Client
+    template_name = 'dashboard/clients.html'
+    context_object_name = 'clients'
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        q = self.request.GET.get('q')
+        status = self.request.GET.get('status')
+        from django.db.models import Q
+        
+        if q:
+            queryset = queryset.filter(
+                Q(name__icontains=q) | 
+                Q(email__icontains=q)
+            )
+        if status:
+            queryset = queryset.filter(status=status)
+            
+        return queryset.order_by('-created_at')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        from .models import Project
+        context['projects'] = Project.objects.all()
+        return context
+
+class ClientDetailView(LoginRequiredMixin, DetailView):
+    model = Client
+    template_name = 'dashboard/client_detail.html'
+    context_object_name = 'client'
+
+class ApiKeysListView(LoginRequiredMixin, ListView):
+    model = ApiKey
+    template_name = 'dashboard/api_keys.html'
+    context_object_name = 'api_keys'
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        q = self.request.GET.get('q')
+        env = self.request.GET.get('environment')
+        
+        from django.db.models import Q
+        
+        if q:
+            queryset = queryset.filter(
+                Q(key_name__icontains=q) | 
+                Q(service__icontains=q)
+            )
+        
+        if env:
+            queryset = queryset.filter(environment=env)
+            
+        return queryset.order_by('-created_at')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['active_count'] = ApiKey.objects.filter(status='active').count()
+        context['prod_count'] = ApiKey.objects.filter(environment='production').count()
+        context['projects'] = Project.objects.all()
+        context['clients'] = Client.objects.all()
+        return context
+
+class HitCountView(LoginRequiredMixin, TemplateView):
+    template_name = 'dashboard/hit_count.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        from django.db import models
+        projects = Project.objects.all().order_by('name')
+        
+        project_hits = []
+        for p in projects:
+            # Check if this project uses any API keys (across its versions, but usually we check primary)
+            api_keys = ApiKey.objects.filter(version__project=p, status='active')
+            if not api_keys.exists():
+                continue # "if not means not use that"
+
+            # Get the unique service names they use (e.g., "Mistral AI", "OpenAI")
+            services_used = list(api_keys.values_list('service', flat=True).distinct())
+
+            hits = AuditLog.objects.filter(
+                action='fetched',
+                entity='API'
+            ).filter(models.Q(project=p) | models.Q(detail__icontains=p.name)).count()
+            
+            project_hits.append({
+                'project': p,
+                'services': services_used,
+                'hits': hits,
+            })
+            
+        project_hits.sort(key=lambda x: x['hits'], reverse=True)
+        context['project_hits'] = project_hits
+        context['total_hits'] = sum(x['hits'] for x in project_hits)
+        return context
+
+class AnalyticsView(LoginRequiredMixin, TemplateView):
+    template_name = 'dashboard/analytics.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        # Reuse the analytics data from DashboardView or expand it
+        context['analytics_daily'] = [
+            {'day': 'Mon', 'requests': 1240, 'label': '1.2k', 'height': 60},
+            {'day': 'Tue', 'requests': 1850, 'label': '1.8k', 'height': 85},
+            {'day': 'Wed', 'requests': 1620, 'label': '1.6k', 'height': 75},
+            {'day': 'Thu', 'requests': 2100, 'label': '2.1k', 'height': 95},
+            {'day': 'Fri', 'requests': 1980, 'label': '1.9k', 'height': 90},
+            {'day': 'Sat', 'requests': 800, 'label': '0.8k', 'height': 40},
+            {'day': 'Sun', 'requests': 560, 'label': '0.5k', 'height': 30},
+        ]
+        context['analytics_by_client'] = []
+        for c in Client.objects.all():
+            pct = 0
+            if c.request_limit:
+                pct = (c.requests_used / c.request_limit) * 100
+            context['analytics_by_client'].append({
+                'name': c.name,
+                'requests': c.requests_used,
+                'limit': c.request_limit,
+                'percent': pct
+            })
+        return context
+
+class AuditLogsListView(LoginRequiredMixin, ListView):
+    model = AuditLog
+    template_name = 'dashboard/audit_logs.html'
+    context_object_name = 'audit_logs'
+    ordering = ['-timestamp']
+
+class TeamListView(LoginRequiredMixin, TemplateView):
+    template_name = 'dashboard/team.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['team_members'] = [
+            { 'id': 1, 'name': 'Sarah K.', 'email': 'sarah@company.com', 'role': 'Super Admin', 'status': 'active', 'initials': 'SK' },
+            { 'id': 2, 'name': 'John M.', 'email': 'john@company.com', 'role': 'Project Manager', 'status': 'active', 'initials': 'JM' },
+            { 'id': 3, 'name': 'Priya R.', 'email': 'priya@company.com', 'role': 'Read Only', 'status': 'active', 'initials': 'PR' },
+        ]
+        return context
+
+@login_required
+@require_POST
+def create_project(request):
+    name = (request.POST.get('name') or '').strip()
+    if not name:
+        messages.error(request, 'Project name is required.')
+        return redirect('projects')
+
+    slug = slugify(request.POST.get('slug') or name)
+    description = (request.POST.get('description') or '').strip()
+    owner_team = (request.POST.get('owner_team') or '').strip()
+    status = request.POST.get('status', 'active')
+
+    # External API key IDs selected in the create-project modal
+    api_key_ids = request.POST.getlist('api_key_ids')
+
+    try:
+        project = Project.objects.create(
+            name=name,
+            slug=slug,
+            description=description,
+            owner_team=owner_team,
+            status=status
+        )
+
+        # Link selected external API keys to this project (many-to-many)
+        if api_key_ids:
+            linked_keys = ApiKey.objects.filter(id__in=api_key_ids)
+            for key in linked_keys:
+                key.projects.add(project)
+
+        version_label = (request.POST.get('version_label') or '').strip()
+        # Auto-create v1 if no label provided
+        if not version_label:
+            version_label = 'v1'
+            
+        v_status = request.POST.get('version_status', 'active')
+        release_notes = request.POST.get('release_notes', 'Initial version generated automatically.')
+        
+        Version.objects.create(
+            project=project,
+            label=version_label,
+            status=v_status,
+            release_notes=release_notes
+        )
+
+        key_count = len(api_key_ids)
+        key_msg = f" and linked {key_count} external API key(s)" if key_count else ""
+        messages.success(request, f"Project '{name}' created successfully with version '{version_label}'{key_msg}!")
+        return redirect('project_detail', slug=project.slug)
+    except IntegrityError:
+        messages.error(request, f"Error: A project with the name or slug '{name}' / '{slug}' already exists.")
+        return redirect('projects')
+
+
+@login_required
+@require_POST
+def add_api_key(request):
+    version_id = request.POST.get('version_id')
+    project_ids = request.POST.getlist('project_ids')  # Get multiple project IDs
+    
+    # Handle adding from API keys page vs version detail page
+    if version_id:
+        version = get_object_or_404(Version, id=version_id)
+        redirect_target = 'version_detail'
+        redirect_pk = version.id
+    elif project_ids:
+        redirect_target = 'api_keys'
+        redirect_pk = None
+        version = None  # Allow creating API key without specific version
+    else:
+        messages.error(request, 'At least one project must be specified.')
+        return redirect('api_keys')
+
+    provider = (request.POST.get('provider') or '').strip()
+    key_name = (request.POST.get('key_name') or '').strip()
+    value = (request.POST.get('value') or '').strip()
+    plan = request.POST.get('plan', 'free')
+    environment = request.POST.get('environment', 'production')
+    notes = request.POST.get('notes', '')
+    limit = request.POST.get('limit', 'Unlimited')
+    client_id = request.POST.get('client_id')
+
+    if not provider or not key_name or not value:
+        messages.error(request, 'Provider, key name, and key value are required.')
+        if redirect_target == 'version_detail':
+            return redirect(redirect_target, pk=redirect_pk)
+        return redirect(redirect_target)
+
+    client_name = 'Internal'
+    if client_id:
+        try:
+            client_obj = Client.objects.get(id=client_id)
+            client_name = client_obj.name
+        except Client.DoesNotExist:
+            pass
+
+    # Create API key
+    api_key = ApiKey.objects.create(
+        version=version,
+        service=provider,
+        key_name=key_name,
+        key_value=value,
+        plan=plan,
+        environment=environment,
+        notes=notes,
+        client_name=client_name,
+        limit=limit
+    )
+
+    # Add projects to the API key (many-to-many relationship)
+    if project_ids:
+        projects = Project.objects.filter(id__in=project_ids)
+        api_key.projects.set(projects)
+    elif version:
+        # If version is specified, add that version's project
+        api_key.projects.add(version.project)
+
+    messages.success(request, f"API Key '{key_name}' added successfully to {api_key.project_count} project(s).")
+    if redirect_target == 'version_detail':
+        return redirect(redirect_target, pk=redirect_pk)
+    return redirect(redirect_target)
+
+
+@login_required
+@require_POST
+def add_config(request):
+    version_id = request.POST.get('version_id')
+    version = get_object_or_404(Version, id=version_id)
+    
+    if request.POST.get('is_bulk') == 'true':
+        group_name = (request.POST.get('bulk_group_name') or '').strip().upper()
+        keys = request.POST.getlist('keys[]')
+        values = request.POST.getlist('values[]')
+        types = request.POST.getlist('types[]')
+        is_sensitives = request.POST.getlist('is_sensitive[]') # Using 'is_sensitive[]' to track which ones are sensitive
+
+        for i, key in enumerate(keys):
+            key = key.strip().upper()
+            if not key: continue
+            
+            # Skip if key already exists in this version
+            if Config.objects.filter(version=version, key=key).exists():
+                continue
+
+            val = values[i].strip() if i < len(values) else ''
+            c_type = types[i] if i < len(types) else 'string'
+            sensitive_val = is_sensitives[i] if i < len(is_sensitives) else 'off'
+            sensitive = sensitive_val == 'on'
+            
+            Config.objects.create(
+                version=version,
+                key=key,
+                value=val,
+                group_name=group_name if group_name else None,
+                masked_value=mask_secret(val) if sensitive else None,
+                is_sensitive=sensitive,
+                type=c_type,
+                description=f"Generated from {group_name} template" if group_name else "Template generated"
+            )
+        messages.success(request, "Configurations added successfully (Skipped duplicates).")
+        return redirect(reverse('version_detail', kwargs={'pk': version.id}) + '#configsContent')
+
+    # Single config fallback
+    key = (request.POST.get('key') or '').strip().upper()
+    value = (request.POST.get('value') or '').strip()
+    c_type = request.POST.get('type', 'string')
+    description = request.POST.get('description', '')
+    group_name = (request.POST.get('group_name') or '').strip().upper()
+    is_sensitive = request.POST.get('is_sensitive') == 'on'
+
+    if not key or not value:
+        messages.error(request, 'Configuration key and value are required.')
+        return redirect(reverse('version_detail', kwargs={'pk': version.id}) + '#configsContent')
+
+    if Config.objects.filter(version=version, key=key).exists():
+        messages.error(request, f"Configuration with key '{key}' already exists in this version.")
+        return redirect(reverse('version_detail', kwargs={'pk': version.id}) + '#configsContent')
+
+    Config.objects.create(
+        version=version,
+        key=key,
+        value=value,
+        group_name=group_name if group_name else None,
+        masked_value=mask_secret(value) if is_sensitive else None,
+        is_sensitive=is_sensitive,
+        type=c_type,
+        description=description
+    )
+
+    messages.success(request, f"Configuration '{key}' added successfully.")
+    return redirect(reverse('version_detail', kwargs={'pk': version.id}) + '#configsContent')
+
+
+@login_required
+@require_POST
+def create_version(request):
+    project_id = request.POST.get('project_id')
+    project = get_object_or_404(Project, id=project_id)
+
+    label = (request.POST.get('label') or '').strip()
+    status = request.POST.get('status', 'active')
+    release_notes = request.POST.get('release_notes', '')
+
+    if not label:
+        messages.error(request, 'Version label is required.')
+        return redirect('project_detail', slug=project.slug)
+
+    version = Version.objects.create(
+        project=project,
+        label=label,
+        status=status,
+        release_notes=release_notes
+    )
+
+    messages.success(request, f"Version '{label}' created for {project.name}.")
+    return redirect('version_detail', pk=version.id)
+
+
+@login_required
+@require_POST
+def clone_version(request, pk):
+    original_version = get_object_or_404(Version, pk=pk)
+    
+    # Get details from modal form
+    new_label = request.POST.get('label')
+    new_notes = request.POST.get('release_notes')
+    
+    if not new_label:
+        import time
+        new_label = f"{original_version.label}_clone_{int(time.time()) % 1000}"
+    
+    new_version = Version.objects.create(
+        project=original_version.project,
+        label=new_label,
+        status='beta',
+        release_notes=new_notes if new_notes else f"Clone of {original_version.label}"
+    )
+    
+    # Clone Configs
+    for config in original_version.configs.all():
+        Config.objects.create(
+            version=new_version,
+            group_name=config.group_name,
+            key=config.key,
+            value=config.value,
+            masked_value=config.masked_value,
+            is_sensitive=config.is_sensitive,
+            type=config.type,
+            description=config.description
+        )
+        
+    # Clone API Keys
+    for key in original_version.api_keys.all():
+        ApiKey.objects.create(
+            version=new_version,
+            service=key.service,
+            key_name=key.key_name,
+            key_value=key.key_value,
+            masked_value=key.masked_value,
+            environment=key.environment,
+            status=key.status,
+            plan=key.plan,
+            client_name=key.client_name,
+            limit=key.limit,
+            notes=key.notes
+        )
+        
+    messages.success(request, f"Version '{original_version.label}' cloned successfully to '{new_version.label}'.")
+    return redirect('version_detail', pk=new_version.id)
+
+
+@login_required
+@require_POST
+def create_client(request):
+    name = (request.POST.get('name') or '').strip()
+    email = (request.POST.get('email') or '').strip()
+    status = request.POST.get('status', 'active')
+    notes = request.POST.get('notes', '')
+
+    if not name or not email:
+        messages.error(request, 'Client name and email are required.')
+        return redirect('clients')
+
+    from .models import Client
+    import uuid
+
+    Client.objects.create(
+        name=name,
+        email=email,
+        status=status,
+        notes=notes,
+        token=f"cli_{uuid.uuid4().hex}"
+    )
+
+    messages.success(request, f"Client '{name}' onboarded successfully.")
+    return redirect('clients')
+
+
+@login_required
+@require_POST
+def edit_project(request, pk):
+    project = get_object_or_404(Project, pk=pk)
+    project.name = (request.POST.get('name') or project.name).strip()
+    project.status = request.POST.get('status', project.status)
+    project.description = request.POST.get('description', project.description)
+    project.slug = slugify(project.name)
+    project.save()
+
+    messages.success(request, f"Project '{project.name}' updated successfully.")
+    return redirect('project_detail', slug=project.slug)
+
+
+@login_required
+@require_POST
+def edit_version(request, pk):
+    version = get_object_or_404(Version, pk=pk)
+    version.label = (request.POST.get('label') or version.label).strip()
+    version.status = request.POST.get('status', version.status)
+    version.release_notes = request.POST.get('release_notes', version.release_notes)
+    version.save()
+    messages.success(request, f"Version '{version.label}' updated.")
+    return redirect('version_detail', pk=version.id)
+
+
+@login_required
+@require_POST
+def mark_version_deprecated(request, pk):
+    version = get_object_or_404(Version, pk=pk)
+    version.status = 'deprecated'
+    version.is_primary = False  # Deprecated versions cannot be primary
+    version.save()
+    messages.warning(request, f"Version '{version.label}' has been marked as deprecated.")
+    return redirect('version_detail', pk=pk)
+
+
+@login_required
+@require_POST
+def set_primary_version(request, pk):
+    version = get_object_or_404(Version, pk=pk)
+    if version.status == 'deprecated':
+        messages.error(request, "A deprecated version cannot be set as Primary.")
+    else:
+        version.is_primary = True
+        version.save()
+        messages.success(request, f"Version '{version.label}' is now the Primary version for this project.")
+    return redirect('version_detail', pk=pk)
+
+
+@login_required
+@require_POST
+def edit_api_key(request, pk):
+    key = get_object_or_404(ApiKey, pk=pk)
+    key.key_name = (request.POST.get('name') or key.key_name).strip()
+    submitted_value = (request.POST.get('value') or '').strip()
+    if submitted_value:
+        key.key_value = submitted_value
+        key.masked_value = mask_secret(submitted_value)
+    key.status = request.POST.get('status', key.status)
+    key.environment = request.POST.get('environment', key.environment)
+    key.save()
+    messages.success(request, f"API Key '{key.key_name}' updated.")
+    return redirect('version_detail', pk=key.version.id)
+
+
+@login_required
+@require_POST
+def reveal_api_key(request, pk):
+    key = get_object_or_404(ApiKey, pk=pk)
+    return JsonResponse({
+        'id': key.id,
+        'key_name': key.key_name,
+        'key_value': key.key_value,
+        'masked_value': key.masked_value or mask_secret(key.key_value),
+    })
+
+
+@login_required
+@require_POST
+def edit_config(request, pk):
+    config = get_object_or_404(Config, pk=pk)
+    submitted_value = (request.POST.get('value') or '').strip()
+    if submitted_value:
+        config.value = submitted_value
+        if config.is_sensitive:
+            config.masked_value = mask_secret(submitted_value)
+            
+    config.type = request.POST.get('type', config.type)
+    config.description = (request.POST.get('description') or '').strip()
+    config.is_sensitive = request.POST.get('is_sensitive') == 'on'
+    config.group_name = (request.POST.get('group_name') or '').strip().upper()
+    
+    # Update masked value if toggle changed
+    if config.is_sensitive:
+        config.masked_value = mask_secret(config.value)
+    else:
+        config.masked_value = None
+        
+    config.save()
+    messages.success(request, f"Configuration '{config.key}' updated.")
+    return redirect(reverse('version_detail', kwargs={'pk': config.version.id}) + '#configsContent')
+
+
+@login_required
+@require_POST
+def reveal_config(request, pk):
+    config = get_object_or_404(Config, pk=pk)
+    return JsonResponse({
+        'id': config.id,
+        'key': config.key,
+        'value': config.value,
+        'masked_value': config.masked_value or mask_secret(config.value),
+    })
+
+@login_required
+@require_POST
+def toggle_project_client(request, project_id, client_id):
+    from django.shortcuts import get_object_or_404
+    project = get_object_or_404(Project, id=project_id)
+    client = get_object_or_404(Client, id=client_id)
+    
+    if client in project.clients.all():
+        project.clients.remove(client)
+        messages.warning(request, f"Access revoked for {client.name}")
+    else:
+        project.clients.add(client)
+        messages.success(request, f"Access granted for {client.name}")
+        
+    return redirect('project_detail', slug=project.slug)
+
+@login_required
+@require_POST
+def delete_project(request, pk):
+    project = get_object_or_404(Project, pk=pk)
+    name = project.name
+    project.delete()
+    messages.warning(request, f"Project '{name}' deleted permanently.")
+    return redirect('projects')
+
+
+@login_required
+@require_POST
+def delete_version(request, pk):
+    version = get_object_or_404(Version, pk=pk)
+    
+    # 🛑 Constraint 1: Prevent deleting the Primary version
+    if version.is_primary:
+        messages.error(request, "Cannot delete the primary version. Set another version as primary first.")
+        return redirect('version_detail', pk=pk)
+
+    project_slug = version.project.slug
+    label = version.label
+    
+    # 🔄 Step 1: Manually set AuditLog references to NULL 
+    # to avoid the SQLite IntegrityError (Foreign Key constraint)
+    AuditLog.objects.filter(version=version).update(version=None)
+    
+    # 🗑️ Step 2: Delete related objects explicitly sometimes helps SQLite
+    version.api_keys.all().delete()
+    version.configs.all().delete()
+    
+    # 🗑️ Final: Delete the version itself
+    version.delete()
+    
+    messages.warning(request, f"Version '{label}' deleted successfully.")
+    return redirect('project_detail', slug=project_slug)
+
+
+@login_required
+@require_POST
+def delete_api_key(request, pk):
+    key = get_object_or_404(ApiKey, pk=pk)
+    version_id = key.version.id
+    name = key.key_name
+    key.delete()
+    messages.warning(request, f"API Key '{name}' removed.")
+    return redirect('version_detail', pk=version_id)
+
+
+@login_required
+@require_POST
+def rotate_api_key(request, pk):
+    """
+    Update an existing API key with a new value provided by the user 
+    (after they rotated it at the external provider like Mistral/OpenAI).
+    """
+    key = get_object_or_404(ApiKey, pk=pk)
+    
+    # Get the new value pasted by the user
+    new_value = (request.POST.get('new_value') or '').strip()
+    
+    if not new_value:
+        messages.error(request, "New key value is required.")
+        return redirect(request.META.get('HTTP_REFERER') or 'api_keys')
+
+    # Update the key
+    key.key_value   = new_value
+    key.masked_value = mask_secret(new_value)
+    key.save()
+
+    # Log to project activity feed
+    project = key.version.project if key.version else None
+    AuditLog.objects.create(
+        action='rotated',
+        entity='ApiKey',
+        detail=f"Rotated API key '{key.key_name}' ({key.service}) - record updated with new external value.",
+        user=request.user.get_full_name() or request.user.username,
+        project=project,
+        version=key.version,
+        field_name=key.key_name,
+        is_sensitive=True,
+        severity='warning',
+    )
+
+    messages.success(
+        request,
+        f"✅ API key '{key.key_name}' updated successfully in ConfigHub."
+    )
+
+    return redirect(request.META.get('HTTP_REFERER') or 'api_keys')
+
+
+
+@login_required
+@require_POST
+def delete_config(request, pk):
+    config = get_object_or_404(Config, pk=pk)
+    version_id = config.version.id
+    key = config.key
+    config.delete()
+    messages.warning(request, f"Configuration '{key}' deleted.")
+    return redirect(reverse('version_detail', kwargs={'pk': version_id}) + '#configsContent')
+
+class ConfigTemplateListView(LoginRequiredMixin, ListView):
+    model = ConfigTemplate
+    template_name = 'dashboard/manage_templates.html'
+    context_object_name = 'templates'
+    ordering = ['-created_at']
+
+@login_required
+@require_POST
+def create_config_template(request):
+    name = (request.POST.get('name') or '').strip()
+    group_name = (request.POST.get('group_name') or '').strip().upper()
+    description = (request.POST.get('description') or '').strip()
+    
+    keys = request.POST.getlist('field_keys[]')
+    labels = request.POST.getlist('field_labels[]')
+    types = request.POST.getlist('field_types[]')
+    defaults = request.POST.getlist('field_defaults[]')
+    sensitives = request.POST.getlist('field_sensitives[]') # Mapping this is tricky with checkboxes
+
+    if not name or not group_name:
+        messages.error(request, 'Name and Group Name are required.')
+        return redirect('manage_templates')
+
+    fields_schema = []
+    for i, key in enumerate(keys):
+        key = key.strip().upper()
+        if not key: continue
+        
+        fields_schema.append({
+            'key': key,
+            'label': labels[i].strip() if i < len(labels) else key,
+            'type': types[i] if i < len(types) else 'string',
+            'default_value': defaults[i].strip() if i < len(defaults) else '',
+            'sensitive': sensitives[i] == 'on' if i < len(sensitives) else False
+        })
+
+    ConfigTemplate.objects.create(
+        name=name,
+        group_name=group_name,
+        description=description,
+        fields_schema=fields_schema
+    )
+
+    messages.success(request, f"Template '{name}' created successfully.")
+    return redirect('manage_templates')
+
+
+@login_required
+def edit_config_template(request, pk):
+    """Handles both:
+    - GET  → returns JSON of existing template data (for pre-populating modal)
+    - POST → saves the updated template fields
+    """
+    template = get_object_or_404(ConfigTemplate, pk=pk)
+
+    if request.method == 'GET':
+        import json as _json
+        return JsonResponse({
+            'id':           template.id,
+            'name':         template.name,
+            'group_name':   template.group_name,
+            'description':  template.description,
+            'fields_schema': template.fields_schema,
+        })
+
+    # POST — save changes
+    name       = (request.POST.get('name') or '').strip()
+    group_name = (request.POST.get('group_name') or '').strip().upper()
+    description = (request.POST.get('description') or '').strip()
+
+    keys      = request.POST.getlist('field_keys[]')
+    labels    = request.POST.getlist('field_labels[]')
+    types     = request.POST.getlist('field_types[]')
+    defaults  = request.POST.getlist('field_defaults[]')
+    sensitives = request.POST.getlist('field_sensitives[]')
+
+    if not name or not group_name:
+        messages.error(request, 'Name and Group Name are required.')
+        return redirect('manage_templates')
+
+    fields_schema = []
+    for i, key in enumerate(keys):
+        key = key.strip().upper()
+        if not key:
+            continue
+        fields_schema.append({
+            'key':           key,
+            'label':         labels[i].strip() if i < len(labels) else key,
+            'type':          types[i] if i < len(types) else 'string',
+            'default_value': defaults[i].strip() if i < len(defaults) else '',
+            'sensitive':     sensitives[i] == 'on' if i < len(sensitives) else False,
+        })
+
+    template.name         = name
+    template.group_name   = group_name
+    template.description  = description
+    template.fields_schema = fields_schema
+    template.save()
+
+    messages.success(request, f"Template '{name}' updated successfully.")
+    return redirect('manage_templates')
+
+
+@login_required
+@require_POST
+def delete_config_template(request, pk):
+    template = get_object_or_404(ConfigTemplate, pk=pk)
+    name = template.name
+    template.delete()
+    messages.warning(request, f"Template '{name}' deleted.")
+    return redirect('manage_templates')
+
+@login_required
+@require_POST
+def delete_client(request, pk):
+    from django.shortcuts import get_object_or_404
+    client = get_object_or_404(Client, pk=pk)
+    name = client.name
+    client.delete()
+    messages.warning(request, f"Client '{name}' removed permanently.")
+    return redirect('clients')
+
+@require_GET
+@csrf_exempt
+def fetch_config_api(request):
+    """
+    Public API to fetch configurations for a specific project.
+    Authentication: token via query param or X-Project-Token header.
+    """
+    token = request.headers.get('X-Project-Token') or request.GET.get('token')
+    version_label = request.GET.get('version')
+
+    if not token:
+        return JsonResponse({'error': 'Authentication token required (token param or X-Project-Token header).'}, status=401)
+
+    # 1. Authenticate Project or Client by Token
+    client = Client.objects.filter(token=token).first()
+    if client:
+        project_slug = request.GET.get('project')
+        if not project_slug:
+            return JsonResponse({'error': 'project parameter is required when using a Client token.'}, status=400)
+        
+        project = Project.objects.filter(slug=project_slug).first()
+        if not project or client not in project.clients.all():
+            return JsonResponse({'error': 'Invalid project or client not authorized for this project.'}, status=403)
+            
+        if client.request_limit and client.requests_used >= client.request_limit:
+            return JsonResponse({'error': 'Client request limit exceeded.'}, status=429)
+            
+        client.requests_used += 1
+        client.save(update_fields=['requests_used'])
+    else:
+        project = Project.objects.filter(api_token=token).first()
+        if not project:
+            return JsonResponse({'error': 'Invalid Token. Could not authenticate as Client or Project.'}, status=401)
+
+    if project.status == 'deprecated':
+        return JsonResponse({'error': 'This project has been archived/deprecated.'}, status=403)
+
+    # 2. Identify Version (Requested version else Primary)
+    if version_label:
+        version = project.versions.filter(label=version_label).first()
+    else:
+        version = project.versions.filter(is_primary=True).first()
+        # Fallback to newest if no primary set
+        if not version:
+            version = project.versions.exclude(status='deprecated').order_by('-created_at').first()
+
+    if not version:
+        return JsonResponse({'error': 'No available version found for this project.'}, status=404)
+
+    # 3. Serialize Data
+    # Only include non-sensitive or handle masking logic if needed, 
+    # but usually API needs raw values.
+    configs = {c.key: c.value for c in version.configs.all()}
+    api_keys = {
+        k.key_name: k.key_value 
+        for k in version.api_keys.filter(status='active')
+        if k.key_value
+    }
+
+    # 4. Log Access
+    AuditLog.objects.create(
+        action="fetched",
+        entity="API",
+        detail=f"Automated config sync for project: {project.name} (Version: {version.label})",
+        user="SYSTEM_API",
+        severity="info",
+        project=project,
+        version=version
+    )
+
+    return JsonResponse({
+        'status': 'success',
+        'project': project.name,
+        'version': version.label,
+        'environment': version.status,
+        'configs': configs,
+        'api_keys': api_keys,
+        'synced_at': timezone.now().isoformat()
+    })
+
+@login_required
+def compare_versions(request, slug=None):
+    """
+    Compare two versions of a project side-by-side.
+    Expected Params: ?base=v1_pk&head=v2_pk
+    """
+    base_id = request.GET.get('base')
+    head_id = request.GET.get('head')
+    
+    if not base_id or not head_id:
+        if slug:
+            project = get_object_or_404(Project, slug=slug)
+        else:
+            project_id = request.GET.get('project')
+            if not project_id:
+                return redirect('projects')
+            project = get_object_or_404(Project, pk=project_id)
+            
+        versions = project.versions.all().order_by('-created_at')
+        return render(request, 'dashboard/compare_selection.html', {
+            'project': project,
+            'versions': versions
+        })
+        
+    base_v = get_object_or_404(Version, pk=base_id)
+    head_v = get_object_or_404(Version, pk=head_id)
+    
+    # Comparison of Configs
+    base_configs = {c.key: c for c in base_v.configs.all()}
+    head_configs = {c.key: c for c in head_v.configs.all()}
+    
+    all_keys = sorted(set(list(base_configs.keys()) + list(head_configs.keys())))
+    
+    config_diff = []
+    for key in all_keys:
+        b_item = base_configs.get(key)
+        h_item = head_configs.get(key)
+        
+        status = 'same'
+        if not b_item: status = 'added'
+        elif not h_item: status = 'removed'
+        elif b_item.value != h_item.value: status = 'changed'
+        
+        config_diff.append({
+            'key': key,
+            'base': b_item,
+            'head': h_item,
+            'status': status
+        })
+        
+    # Comparison of API Keys
+    base_keys = {k.key_name: k for k in base_v.api_keys.all()}
+    head_keys = {k.key_name: k for k in head_v.api_keys.all()}
+    
+    all_serv_keys = sorted(set(list(base_keys.keys()) + list(head_keys.keys())))
+    
+    key_diff = []
+    for skey in all_serv_keys:
+        bk = base_keys.get(skey)
+        hk = head_keys.get(skey)
+        
+        status = 'same'
+        if not bk: status = 'added'
+        elif not hk: status = 'removed'
+        elif bk.key_value != hk.key_value: status = 'changed'
+        
+        key_diff.append({
+            'name': skey,
+            'base': bk,
+            'head': hk,
+            'status': status
+        })
+        
+    return render(request, 'dashboard/compare_versions.html', {
+        'project': base_v.project,
+        'base': base_v,
+        'head': head_v,
+        'config_diff': config_diff,
+        'key_diff': key_diff,
+        'counts': {
+            'added': len([d for d in config_diff if d['status'] == 'added']) + len([d for d in key_diff if d['status'] == 'added']),
+            'removed': len([d for d in config_diff if d['status'] == 'removed']) + len([d for d in key_diff if d['status'] == 'removed']),
+            'changed': len([d for d in config_diff if d['status'] == 'changed']) + len([d for d in key_diff if d['status'] == 'changed']),
+        }
+    })
+
+
+class CredentialManagementView(LoginRequiredMixin, ListView):
+    model = SiteCredential
+    template_name = 'dashboard/credential_management.html'
+    context_object_name = 'credentials'
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        q = self.request.GET.get('q')
+        category = self.request.GET.get('category')
+        environment = self.request.GET.get('environment')
+        
+        from django.db.models import Q
+        
+        if q:
+            queryset = queryset.filter(
+                Q(name__icontains=q) | 
+                Q(service_name__icontains=q) |
+                Q(description__icontains=q)
+            )
+        
+        if category:
+            queryset = queryset.filter(category=category)
+            
+        if environment:
+            queryset = queryset.filter(environment=environment)
+            
+        return queryset.order_by('-created_at')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['active_count'] = SiteCredential.objects.filter(status='active').count()
+        context['ai_count'] = SiteCredential.objects.filter(category='ai').count()
+        context['cloud_count'] = SiteCredential.objects.filter(category='cloud').count()
+        return context
+
+
+@login_required
+@require_POST
+def add_site_credential(request):
+    name = (request.POST.get('name') or '').strip()
+    category = request.POST.get('category', 'other')
+    description = (request.POST.get('description') or '').strip()
+    service_name = (request.POST.get('service_name') or '').strip()
+    credential_key = (request.POST.get('credential_key') or '').strip()
+    credential_value = (request.POST.get('credential_value') or '').strip()
+    environment = request.POST.get('environment', 'production')
+    is_sensitive = request.POST.get('is_sensitive') == 'on'
+    notes = (request.POST.get('notes') or '').strip()
+
+    if not name or not service_name or not credential_key or not credential_value:
+        messages.error(request, 'Name, service name, credential key and value are required.')
+        return redirect('credential_management')
+
+    SiteCredential.objects.create(
+        name=name,
+        category=category,
+        description=description,
+        service_name=service_name,
+        credential_key=credential_key,
+        credential_value=credential_value,
+        environment=environment,
+        is_sensitive=is_sensitive,
+        notes=notes
+    )
+
+    messages.success(request, f"Site credential '{name}' added successfully.")
+    return redirect('credential_management')
+
+
+@login_required
+@require_POST
+def edit_site_credential(request, pk):
+    credential = get_object_or_404(SiteCredential, pk=pk)
+    
+    credential.name = (request.POST.get('name') or credential.name).strip()
+    credential.category = request.POST.get('category', credential.category)
+    credential.description = request.POST.get('description', credential.description)
+    credential.service_name = (request.POST.get('service_name') or credential.service_name).strip()
+    credential.credential_key = (request.POST.get('credential_key') or credential.credential_key).strip()
+    
+    submitted_value = (request.POST.get('credential_value') or '').strip()
+    if submitted_value:
+        credential.credential_value = submitted_value
+        
+    credential.environment = request.POST.get('environment', credential.environment)
+    credential.is_sensitive = request.POST.get('is_sensitive') == 'on'
+    credential.notes = request.POST.get('notes', credential.notes)
+    credential.status = request.POST.get('status', credential.status)
+    
+    credential.save()
+    messages.success(request, f"Site credential '{credential.name}' updated successfully.")
+    return redirect('credential_management')
+
+
+@login_required
+@require_POST
+def reveal_site_credential(request, pk):
+    credential = get_object_or_404(SiteCredential, pk=pk)
+    return JsonResponse({
+        'id': credential.id,
+        'name': credential.name,
+        'credential_key': credential.credential_key,
+        'credential_value': credential.credential_value,
+        'masked_value': credential.masked_value or mask_secret(credential.credential_value),
+    })
+
+
+@login_required
+@require_POST
+def delete_site_credential(request, pk):
+    credential = get_object_or_404(SiteCredential, pk=pk)
+    name = credential.name
+    credential.delete()
+    messages.warning(request, f"Site credential '{name}' deleted successfully.")
+    return redirect('credential_management')
+
+
+@login_required
+@require_POST
+def manage_api_key_projects(request, pk):
+    api_key = get_object_or_404(ApiKey, pk=pk)
+    action = request.POST.get('action')
+    project_id = request.POST.get('project_id')
+    next_url = request.POST.get('next')
+    
+    if action == 'add' and project_id:
+        project = get_object_or_404(Project, id=project_id)
+        api_key.projects.add(project)
+        messages.success(request, f"API key added to project '{project.name}'.")
+    elif action == 'remove' and project_id:
+        project = get_object_or_404(Project, id=project_id)
+        api_key.projects.remove(project)
+        messages.warning(request, f"API key removed from project '{project.name}'.")
+    
+    if next_url:
+        return redirect(next_url)
+    return redirect('api_keys')
+
+
+@login_required
+@require_POST
+def link_api_keys_to_project(request):
+    """
+    Handles the 'Link from Pool' tab in the Add External API Key modal.
+    Receives a set of api_key_ids and syncs the many-to-many relationship
+    for a given project: selected keys get linked, unselected ones get unlinked.
+    """
+    project_id = request.POST.get('project_id')
+    project = get_object_or_404(Project, id=project_id)
+    selected_ids = set(request.POST.getlist('api_key_ids'))
+
+    # All keys currently linked to this project
+    all_keys = ApiKey.objects.all()
+    linked_count = 0
+    unlinked_count = 0
+
+    for key in all_keys:
+        key_id_str = str(key.id)
+        if key_id_str in selected_ids:
+            key.projects.add(project)
+            linked_count += 1
+        else:
+            key.projects.remove(project)
+            unlinked_count += 1
+
+    messages.success(
+        request,
+        f"API key links updated for '{project.name}': {linked_count} linked, {unlinked_count} unlinked."
+    )
+
+    next_url = request.POST.get('next') or request.META.get('HTTP_REFERER') or '/'
+    return redirect(next_url)

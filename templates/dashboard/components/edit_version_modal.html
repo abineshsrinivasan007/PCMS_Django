@@ -1,0 +1,70 @@
+<div id="editVersionModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    <div class="flex min-h-screen items-center justify-center p-4 text-center sm:p-0">
+        <div class="fixed inset-0 bg-gray-900/60 transition-opacity backdrop-blur-sm" onclick="toggleEditVersionModal()"></div>
+
+        <div class="relative w-full max-w-lg transform rounded-2xl bg-white shadow-2xl transition-all border border-gray-100 p-0 text-left">
+            <!-- Header -->
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h3 class="text-base font-bold text-gray-900">Edit Version</h3>
+                <button onclick="toggleEditVersionModal()" class="text-gray-400 hover:text-gray-900 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <form id="editVersionForm" method="POST" class="p-6">
+                {% csrf_token %}
+                <div class="mb-4">
+                    <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Version Label *</label>
+                    <input type="text" name="label" id="edit_version_label" required 
+                        class="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all">
+                </div>
+
+                <div class="mb-4">
+                    <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Status</label>
+                    <select name="status" id="edit_version_status" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all appearance-none cursor-pointer">
+                        <option value="active">Active</option>
+                        <option value="beta">Beta</option>
+                        <option value="development">Development</option>
+                        <option value="deprecated">Deprecated</option>
+                    </select>
+                </div>
+
+                <div class="mb-6">
+                    <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Release Notes</label>
+                    <textarea name="release_notes" id="edit_version_notes" rows="4"
+                        class="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-2">
+                    <button type="button" onclick="toggleEditVersionModal()" 
+                        class="px-6 py-2 border border-gray-200 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-50 transition-all">
+                        Cancel
+                    </button>
+                    <button type="submit" 
+                        class="px-6 py-2 bg-gray-900 text-white rounded-xl text-xs font-bold shadow-lg hover:bg-black transition-all">
+                        Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function toggleEditVersionModal(id, label, status, notes) {
+        const modal = document.getElementById('editVersionModal');
+        const form = document.getElementById('editVersionForm');
+        
+        if (id) {
+            form.action = `/versions/${id}/edit/`;
+            document.getElementById('edit_version_label').value = label;
+            document.getElementById('edit_version_status').value = status;
+            document.getElementById('edit_version_notes').value = notes;
+            modal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        } else {
+            modal.classList.add('hidden');
+            document.body.style.overflow = 'auto';
+        }
+    }
+</script>

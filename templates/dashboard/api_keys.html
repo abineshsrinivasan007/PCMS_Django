@@ -1,0 +1,224 @@
+{% extends 'base.html' %}
+
+{% block title %}API Keys | ConfigHub{% endblock %}
+{% block page_title %}Security & API Keys{% endblock %}
+{% block page_path %}/api-keys{% endblock %}
+
+{% block content %}
+<div class="px-8 py-8 bg-[#f4f6f9] min-h-screen">
+
+    <!-- Header Section -->
+    <div class="flex items-center justify-between mb-8">
+        <div>
+            <h1 class="text-2xl font-black text-gray-900 tracking-tight">External API Keys</h1>
+            <p class="text-sm text-gray-400 font-medium mt-1">Manage credentials for your external AI and Cloud services</p>
+        </div>
+        <button onclick="toggleAddKeyModal()" 
+            class="bg-gray-900 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-black transition-all flex items-center gap-2 shadow-lg shadow-gray-200">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+            Add External Key
+        </button>
+    </div>
+
+    <!-- Table Section -->
+    <div class="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
+        <table class="w-full">
+            <thead class="bg-gray-50/50">
+                <tr>
+                    <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Provider</th>
+                    <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Key Name</th>
+                    <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Value</th>
+                    <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Project</th>
+                    <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Environment</th>
+                    <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Status</th>
+                    <th class="px-6 py-4 text-right"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-50">
+                {% for k in api_keys %}
+                <tr class="group hover:bg-gray-50/30 transition-all">
+                    <td class="px-6 py-5">
+                        <div class="flex items-center gap-3">
+                            {% if k.service|lower == "openai" %}
+                                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-green-400 to-emerald-600 flex items-center justify-center text-white font-bold text-[10px]">
+                                    🤖
+                                </div>
+                            {% elif k.service|lower == "mistral" %}
+                                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-400 to-pink-600 flex items-center justify-center text-white font-bold text-[10px]">
+                                    ✨
+                                </div>
+                            {% elif k.service|lower == "stripe" %}
+                                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-400 to-indigo-600 flex items-center justify-center text-white font-bold text-[10px]">
+                                    💳
+                                </div>
+                            {% elif k.service|lower == "aws" %}
+                                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-400 to-amber-600 flex items-center justify-center text-white font-bold text-[10px]">
+                                    ☁️
+                                </div>
+                            {% elif k.service|lower == "google" %}
+                                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-red-400 to-pink-600 flex items-center justify-center text-white font-bold text-[10px]">
+                                    🔍
+                                </div>
+                            {% else %}
+                                <div class="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-500 font-bold text-[10px] uppercase">
+                                    {{ k.service|slice:":2" }}
+                                </div>
+                            {% endif %}
+                            <div class="flex-1">
+                                <div class="text-sm font-bold text-gray-900">{{ k.service }}</div>
+                                <div class="text-[9px] text-gray-400 font-mono">{{ k.key_name }}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-5">
+                        <span class="text-[10px] font-mono font-bold text-gray-400 border border-gray-100 bg-gray-50 px-2 py-1 rounded-md">{{ k.key_name }}</span>
+                    </td>
+                    <td class="px-6 py-5">
+                        <code class="text-[10px] font-mono text-gray-400 bg-gray-50 border border-gray-100 px-2.5 py-1 rounded-lg">{{ k.masked_value }}</code>
+                    </td>
+                    <td class="px-6 py-5">
+                        {% if k.projects.exists %}
+                            {% if k.projects.count == 1 %}
+                                <!-- Single project display -->
+                                {% with project=k.projects.first %}
+                                <div class="flex items-center gap-2">
+                                    <div class="w-6 h-6 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-[9px]">
+                                        {{ project.name|slice:":1"|upper }}
+                                    </div>
+                                    <div>
+                                        <div class="text-xs font-bold text-gray-900">{{ project.name }}</div>
+                                        <div class="text-[9px] text-gray-400 font-mono">{{ project.slug }}</div>
+                                    </div>
+                                </div>
+                                {% endwith %}
+                            {% else %}
+                                <!-- Multiple projects display -->
+                                <div class="space-y-1">
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-6 h-6 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-[9px]">
+                                            {{ k.projects.count }}
+                                        </div>
+                                        <div>
+                                            <div class="text-xs font-bold text-gray-900">{{ k.projects.count }} Projects</div>
+                                            <div class="text-[9px] text-gray-400 font-mono">Multi-project</div>
+                                        </div>
+                                    </div>
+                                    <!-- Show first 2 projects as mini badges -->
+                                    <div class="flex flex-wrap gap-1">
+                                        {% for project in k.projects.all|slice:":2" %}
+                                        <span class="text-[8px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600 font-mono">
+                                            {{ project.name|truncatechars:10 }}
+                                        </span>
+                                        {% endfor %}
+                                        {% if k.projects.count > 2 %}
+                                        <span class="text-[8px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-500">
+                                            +more
+                                        </span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% elif k.version.project %}
+                            <!-- Fallback to version project for backward compatibility -->
+                            <div class="flex items-center gap-2">
+                                <div class="w-6 h-6 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold text-[9px]">
+                                    {{ k.version.project.name|slice:":1"|upper }}
+                                </div>
+                                <div>
+                                    <div class="text-xs font-bold text-gray-900">{{ k.version.project.name }}</div>
+                                    <div class="text-[9px] text-gray-400 font-mono">{{ k.version.project.slug }}</div>
+                                </div>
+                            </div>
+                        {% else %}
+                            <span class="text-xs font-semibold text-gray-400">No Project</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-6 py-5">{% include 'dashboard/components/badge.html' with status=k.environment %}</td>
+                    <td class="px-6 py-5">{% include 'dashboard/components/badge.html' with status=k.plan %}</td>
+                    <td class="px-6 py-5 text-right">
+                        <button type="button" onclick="openRotateModal({{ k.id }}, '{{ k.key_name|escapejs }}', '{{ k.service|escapejs }}')"
+                            class="text-[10px] font-black text-gray-300 group-hover:text-amber-500 uppercase tracking-widest transition-colors flex items-center gap-1 ml-auto">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                            Rotate
+                        </button>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="px-7 py-20 text-center">
+                        <p class="text-xs font-bold text-gray-300 uppercase tracking-widest">No API keys found</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+{% include 'dashboard/components/add_external_key_modal.html' %}
+
+<!-- ── Rotate API Key Modal (Update Value) ─────────────────────── -->
+<div id="rotateModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-modal="true">
+    <div class="flex min-h-screen items-center justify-center p-4">
+        <div class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm" onclick="closeRotateModal()"></div>
+        <div class="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-gray-100 text-left">
+            <!-- Header -->
+            <div class="px-6 py-5 border-b border-gray-50">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-500 flex-shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-black text-gray-900">Rotate / Update Key</h3>
+                        <p class="text-[10px] text-gray-400 font-medium">Replace with a new external value</p>
+                    </div>
+                </div>
+            </div>
+
+            <form id="rotateForm" method="POST" action="">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                
+                <!-- Body -->
+                <div class="px-6 py-5">
+                    <p class="text-xs text-gray-600 leading-relaxed mb-4">
+                        You are updating <span id="rotateKeyDisplay" class="font-black text-gray-900"></span>. 
+                        Please paste the <strong>new value</strong> you received from the provider:
+                    </p>
+                    
+                    <div class="mb-4">
+                        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">New API Key Value</label>
+                        <input type="password" name="new_value" required placeholder="Paste the new key here..."
+                            class="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-amber-500 transition-all font-mono">
+                    </div>
+
+                    <div class="bg-amber-50 border border-amber-100 rounded-xl px-4 py-3 text-xs text-amber-700 font-medium leading-relaxed">
+                        ⚠️ The old value will be permanently replaced.
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="px-6 py-4 border-t border-gray-50 flex items-center justify-end gap-3">
+                    <button type="button" onclick="closeRotateModal()" class="px-5 py-2 border border-gray-200 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-50 transition-all">Cancel</button>
+                    <button type="submit" class="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-black transition-all flex items-center gap-2">
+                        Update & Rotate
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function openRotateModal(keyId, keyName, service) {
+        document.getElementById('rotateKeyDisplay').textContent = keyName + ' (' + service + ')';
+        document.getElementById('rotateForm').action = '/api-keys/' + keyId + '/rotate/';
+        document.getElementById('rotateModal').classList.remove('hidden');
+    }
+    function closeRotateModal() {
+        document.getElementById('rotateModal').classList.add('hidden');
+    }
+</script>
+
+{% endblock %}

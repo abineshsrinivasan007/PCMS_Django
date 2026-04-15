@@ -1,0 +1,57 @@
+<div id="deleteConfirmModal" class="hidden fixed inset-0 z-[60] overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    <div class="flex min-h-screen items-center justify-center p-4 text-center sm:p-0">
+        <div class="fixed inset-0 bg-gray-900/60 transition-opacity backdrop-blur-sm" onclick="toggleDeleteModal()"></div>
+
+        <div class="relative w-full max-w-sm transform rounded-2xl bg-white shadow-2xl transition-all border border-gray-100 p-0 text-left">
+            <div class="p-6 text-center">
+                <!-- Danger Icon -->
+                <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-50 border border-red-100 mb-4">
+                    <svg class="h-8 w-8 text-red-500" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.34c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                    </svg>
+                </div>
+
+                <h3 class="text-base font-black text-gray-900 mb-2" id="delete_title">Confirm Deletion</h3>
+                <p class="text-xs font-bold text-gray-500 uppercase tracking-widest leading-relaxed mb-6" id="delete_message">
+                    Are you sure you want to delete this item? This action cannot be undone.
+                </p>
+
+                <form id="deleteForm" method="POST" class="flex flex-col gap-3">
+                    {% csrf_token %}
+                    <button type="submit" class="w-full px-6 py-3 bg-red-600 text-white rounded-xl text-xs font-black uppercase tracking-widest shadow-lg hover:bg-red-700 transition-all">
+                        Yes, Delete Permanently
+                    </button>
+                    <button type="button" onclick="toggleDeleteModal()" 
+                        class="w-full px-6 py-3 border border-gray-200 rounded-xl text-xs font-black uppercase tracking-widest text-gray-400 hover:bg-gray-50 transition-all">
+                        Cancel
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function toggleDeleteModal(url, title, message) {
+        const modal = document.getElementById('deleteConfirmModal');
+        const form = document.getElementById('deleteForm');
+        const titleEl = document.getElementById('delete_title');
+        const msgEl = document.getElementById('delete_message');
+
+        if (url) {
+            form.action = url;
+            titleEl.textContent = title || "Confirm Deletion";
+            msgEl.textContent = message || "This action is permanent and cannot be reversed.";
+            modal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        } else {
+            modal.classList.add('hidden');
+            document.body.style.overflow = 'auto';
+        }
+    }
+
+    // High-fidelity wrapper for backward compatibility across all management pages
+    function showConfirmDelete(title, url, message) {
+        toggleDeleteModal(url, `Delete ${title}`, message);
+    }
+</script>

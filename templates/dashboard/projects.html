@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+
+{% block title %}Projects | ConfigHub{% endblock %}
+{% block page_title %}Projects{% endblock %}
+{% block page_path %}/projects{% endblock %}
+
+{% block content %}
+<div class="px-8 py-8 bg-[#f4f6f9] min-h-screen">
+
+    <!-- Page Header -->
+    <div class="flex items-center justify-between mb-8">
+        <div>
+            <h1 class="text-2xl font-black text-gray-900 tracking-tight">Projects</h1>
+            <p class="text-sm text-gray-400 font-medium mt-1">Manage your service configurations and environments</p>
+        </div>
+        <button onclick="openModal()"
+            class="bg-gray-900 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-black transition-all flex items-center gap-2 shadow-lg shadow-gray-200">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+            </svg>
+            New Project
+        </button>
+    </div>
+
+    {% include 'dashboard/components/create_project_modal.html' %}
+    {% include 'dashboard/components/confirm_delete_modal.html' %}
+
+    <script>
+        let debounceTimer;
+        function debounceSubmit(form) {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => { form.submit(); }, 500);
+        }
+    </script>
+
+    <!-- Search and Filter Bar -->
+    <form method="GET" action="{% url 'projects' %}" class="flex items-center gap-4 mb-6">
+        <div class="relative w-80">
+            <div class="absolute inset-y-0 left-4 flex items-center pointer-events-none text-gray-300">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+            </div>
+            <input type="text" name="q" value="{{ request.GET.q|default:'' }}" oninput="debounceSubmit(this.form)"
+                placeholder="Search projects..."
+                class="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all shadow-sm">
+        </div>
+
+        <div class="relative">
+            <select name="status" onchange="this.form.submit()"
+                class="pl-4 pr-10 py-3 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none transition-all appearance-none cursor-pointer shadow-sm font-medium text-gray-600">
+                <option value="">All statuses</option>
+                <option value="active" {% if request.GET.status == 'active' %}selected{% endif %}>Active</option>
+                <option value="beta" {% if request.GET.status == 'beta' %}selected{% endif %}>Beta</option>
+                <option value="deprecated" {% if request.GET.status == 'deprecated' %}selected{% endif %}>Deprecated
+                </option>
+            </select>
+            <div class="absolute inset-y-0 right-3 flex items-center pointer-events-none text-gray-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                </svg>
+            </div>
+        </div>
+
+        {% if request.GET.q or request.GET.status %}
+        <a href="{% url 'projects' %}"
+            class="text-[10px] font-black text-gray-400 hover:text-red-500 uppercase tracking-widest transition-colors">✕
+            Clear</a>
+        {% endif %}
+
+        <div class="ml-auto text-[10px] font-black text-gray-400 uppercase tracking-widest">
+            {{ projects.count }} Results
+        </div>
+        <input type="submit" class="hidden">
+    </form>
+
+    <!-- Projects Table -->
+    <div class="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
+        <table class="w-full">
+            <thead>
+                <tr class="border-b border-gray-50 bg-gray-50/50">
+                    <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-7 py-4">
+                        Project</th>
+                    <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-6 py-4">Team
+                    </th>
+                    <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-6 py-4">Slug
+                    </th>
+                    <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-6 py-4">
+                        Versions</th>
+                    <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-6 py-4">API
+                        Token</th>
+                    <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-6 py-4">API
+                        Keys</th>
+                    <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-6 py-4">
+                        Status</th>
+                    <th class="px-6 py-4"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-50">
+                {% for p in projects %}
+                <tr class="hover:bg-gray-50/60 transition-colors cursor-pointer group"
+                    onclick="window.location='{% url 'project_detail' p.slug %}'">
+
+                    <!-- Project Name + Description -->
+                    <td class="px-7 py-5">
+                        <div class="flex items-center gap-3">
+                            <div
+                                class="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 text-xs font-black flex-shrink-0">
+                                {{ p.name|slice:":2"|upper }}
+                            </div>
+                            <div>
+                                <div
+                                    class="text-sm font-bold text-gray-900 group-hover:text-indigo-600 transition-colors">
+                                    {{ p.name }}</div>
+                                <div class="text-[10px] text-gray-400 font-medium mt-0.5 max-w-[220px] truncate">{{ p.description|default:"No description" }}</div>
+                            </div>
+                        </div>
+                    </td>
+
+                    <!-- Team -->
+                    <td class="px-6 py-5">
+                        <span class="text-xs font-semibold text-gray-600">{{ p.owner_team|default:"—" }}</span>
+                    </td>
+
+                    <!-- Slug -->
+                    <td class="px-6 py-5">
+                        <code
+                            class="text-[10px] bg-gray-100 border border-gray-200 px-2.5 py-1 rounded-lg text-gray-500 font-mono">{{ p.slug }}</code>
+                    </td>
+
+                    <!-- Versions -->
+                    <td class="px-6 py-5">
+                        <span class="text-sm font-bold text-gray-700">{{ p.version_count }}</span>
+                    </td>
+
+                    <!-- API Token -->
+                    <td class="px-6 py-5">
+                        <code
+                            class="text-[10px] bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg text-gray-400 font-mono">{{ p.masked_token }}</code>
+                    </td>
+
+                    <!-- API Keys -->
+                    <td class="px-6 py-5">
+                        <span class="text-sm font-bold text-gray-700">{{ p.api_key_count }}</span>
+                    </td>
+
+                    <!-- Status -->
+                    <td class="px-6 py-5">
+                        {% include 'dashboard/components/badge.html' with status=p.status %}
+                    </td>
+
+                    <!-- Action -->
+                    <td class="px-6 py-5 text-right">
+                        <span
+                            class="text-[10px] font-black text-gray-300 group-hover:text-indigo-600 uppercase tracking-widest transition-colors whitespace-nowrap">Open
+                            →</span>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="px-7 py-20 text-center">
+                        <div class="flex flex-col items-center gap-3">
+                            <div class="w-12 h-12 rounded-2xl bg-gray-100 flex items-center justify-center">
+                                <svg class="w-6 h-6 text-gray-300" fill="none" stroke="currentColor"
+                                    viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10">
+                                    </path>
+                                </svg>
+                            </div>
+                            <p class="text-xs font-bold text-gray-400 uppercase tracking-widest">No projects found</p>
+                            <button onclick="openModal()"
+                                class="mt-1 text-xs font-black text-indigo-600 hover:underline">+ Create your first
+                                project</button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</div>
+{% endblock %}

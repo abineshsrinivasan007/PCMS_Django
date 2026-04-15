@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+
+{% block title %}Clients | ConfigHub{% endblock %}
+{% block page_title %}Clients{% endblock %}
+{% block page_path %}/clients{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-6">
+    <div>
+        <h1 class="text-xl font-semibold text-gray-900">Clients</h1>
+        <p class="text-sm text-gray-500 mt-0.5">Manage external entities and access tokens</p>
+    </div>
+    <div class="flex items-center gap-3">
+        <form method="GET" class="flex items-center gap-4">
+            <div class="relative min-w-[300px]">
+                <input type="text" name="q" value="{{ request.GET.q|default:'' }}" oninput="debounceSubmit(this.form)" placeholder="Search client identities..." 
+                    class="block w-full pl-4 pr-3 py-2 border border-gray-200 rounded-xl text-sm bg-white focus:ring-0 focus:border-black transition-all">
+            </div>
+
+            <select name="status" onchange="this.form.submit()" class="px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white focus:ring-0 focus:border-black transition-all cursor-pointer">
+                <option value="">All Statuses</option>
+                <option value="active" {% if request.GET.status == 'active' %}selected{% endif %}>Active</option>
+                <option value="suspended" {% if request.GET.status == 'suspended' %}selected{% endif %}>Suspended</option>
+                <option value="inactive" {% if request.GET.status == 'inactive' %}selected{% endif %}>Inactive</option>
+            </select>
+
+            {% if request.GET.q or request.GET.status %}
+            <a href="{% url 'clients' %}" class="text-xs font-bold text-gray-400 hover:text-gray-900 uppercase tracking-widest">Clear</a>
+            {% endif %}
+        </form>
+
+        <button onclick="toggleAddClientModal()" class="bg-gray-900 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-800 transition-all flex items-center gap-2">
+            <span>+</span> Add Client
+        </button>
+    </div>
+</div>
+
+<div class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="border-b border-gray-100">
+                    <th class="text-left text-xs font-semibold text-gray-400 uppercase tracking-wide px-4 py-3">Client</th>
+                    <th class="text-left text-xs font-semibold text-gray-400 uppercase tracking-wide px-4 py-3">Status</th>
+                    <th class="text-left text-xs font-semibold text-gray-400 uppercase tracking-wide px-4 py-3">Request Token</th>
+                    <th class="text-left text-xs font-semibold text-gray-400 uppercase tracking-wide px-4 py-3">Usage</th>
+                    <th class="text-left text-xs font-semibold text-gray-400 uppercase tracking-wide px-4 py-3">Date Joined</th>
+                    <th class="text-right text-xs font-semibold text-gray-400 uppercase tracking-wide px-4 py-3">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in clients %}
+                <tr class="border-b border-gray-50 last:border-0 hover:bg-gray-50 transition-colors cursor-pointer" onclick="window.location='{% url 'client_detail' c.pk %}'">
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 text-[10px] font-bold flex-shrink-0">
+                                {{ c.name|slice:":2"|upper }}
+                            </div>
+                            <span class="font-medium text-gray-900">{{ c.name }}</span>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3">
+                        {% include 'dashboard/components/badge.html' with status=c.status %}
+                    </td>
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-2">
+                            <code class="text-[10px] font-mono text-gray-500 bg-gray-50 px-2 py-0.5 rounded border border-gray-100">
+                                {{ c.token|truncatechars:10 }}...
+                            </code>
+                            <button class="text-xs text-blue-600 hover:text-blue-800 font-medium">Copy</button>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3 w-48">
+                        <div class="flex justify-between text-[10px] mb-1">
+                            <span class="text-gray-500">{{ c.requests_used }} used</span>
+                            <span class="text-gray-400">{% if c.request_limit %}{{ c.request_limit }}{% else %}∞{% endif %} limit</span>
+                        </div>
+                        <div class="bg-gray-100 rounded-full h-1 overflow-hidden">
+                            <div class="h-full bg-blue-500 rounded-full" style="width: {% if c.request_limit %}{% widthratio c.requests_used c.request_limit 100 %}{% else %}20{% endif %}%"></div>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3 font-medium text-gray-500 uppercase tracking-tighter text-[10px]">{{ c.created_at|date:"M d, Y" }}</td>
+                    <td class="px-4 py-3 text-right">
+                        <button onclick="event.stopPropagation(); showConfirmDelete('{{ c.name }}', '{% url 'delete_client' c.pk %}')" class="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                        </button>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="px-4 py-12 text-center text-gray-400 text-sm">No clients found</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% include 'dashboard/components/add_client_modal.html' %}
+{% include 'dashboard/components/confirm_delete_modal.html' %}
+
+<script>
+    let debounceTimer;
+    function debounceSubmit(form) {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+            form.submit();
+        }, 500);
+    }
+</script>
+
+{% endblock %}

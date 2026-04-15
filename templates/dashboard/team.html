@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+
+{% block title %}Team | ConfigHub{% endblock %}
+{% block page_title %}Team{% endblock %}
+{% block page_path %}/team{% endblock %}
+
+{% block content %}
+<div class="px-8 py-8 bg-[#f4f6f9] min-h-screen">
+
+    <!-- Page Header -->
+    <div class="flex items-center justify-between mb-8">
+        <div>
+            <h1 class="text-2xl font-black text-gray-900 tracking-tight">Team</h1>
+            <p class="text-sm text-gray-400 font-medium mt-1">Manage member access and collaboration roles</p>
+        </div>
+        <button
+            class="bg-gray-900 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-black transition-all flex items-center gap-2 shadow-lg shadow-gray-200">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+            </svg>
+            Invite Member
+        </button>
+    </div>
+
+    <!-- Roles Card -->
+    <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-7 mb-6">
+        <div class="text-[9px] font-black text-gray-400 uppercase tracking-[0.2em] mb-5">Permission Roles</div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="flex flex-col gap-3 p-5 bg-violet-50 border border-violet-100 rounded-xl">
+                <span
+                    class="inline-flex self-start items-center px-3 py-1 rounded-lg text-[10px] font-black bg-violet-600 text-white uppercase tracking-widest">Super
+                    Admin</span>
+                <span class="text-xs text-violet-700 leading-relaxed font-medium">Full access including delete and team
+                    management. Highest privilege level.</span>
+            </div>
+            <div class="flex flex-col gap-3 p-5 bg-blue-50 border border-blue-100 rounded-xl">
+                <span
+                    class="inline-flex self-start items-center px-3 py-1 rounded-lg text-[10px] font-black bg-blue-600 text-white uppercase tracking-widest">Project
+                    Manager</span>
+                <span class="text-xs text-blue-700 leading-relaxed font-medium">Can manage projects, versions, configs
+                    but cannot delete or manage team.</span>
+            </div>
+            <div class="flex flex-col gap-3 p-5 bg-gray-50 border border-gray-100 rounded-xl">
+                <span
+                    class="inline-flex self-start items-center px-3 py-1 rounded-lg text-[10px] font-black bg-gray-700 text-white uppercase tracking-widest">Read
+                    Only</span>
+                <span class="text-xs text-gray-600 leading-relaxed font-medium">View everything but cannot make any
+                    changes to data or settings.</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Members Table -->
+    <div class="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
+        <div class="px-7 py-4 border-b border-gray-50 flex items-center justify-between">
+            <h2 class="text-[11px] font-black text-gray-900 uppercase tracking-widest">Members</h2>
+            <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest">{{ team_members|length }}
+                total</span>
+        </div>
+        <table class="w-full">
+            <thead>
+                <tr class="border-b border-gray-50 bg-gray-50/50">
+                    <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-7 py-4">
+                        Member</th>
+                    <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-6 py-4">
+                        Email</th>
+                    <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-6 py-4">Role
+                    </th>
+                    <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-6 py-4">
+                        Status</th>
+                    <th class="px-6 py-4"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-50">
+                {% for m in team_members %}
+                <tr class="hover:bg-gray-50/60 transition-colors group">
+                    <td class="px-7 py-5">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-black flex-shrink-0
+                                {% if m.role == 'Super Admin' %}bg-violet-100 text-violet-700
+                                {% elif m.role == 'Project Manager' %}bg-blue-100 text-blue-700
+                                {% else %}bg-gray-100 text-gray-600{% endif %}">
+                                {{ m.initials }}
+                            </div>
+                            <span class="text-sm font-bold text-gray-900">{{ m.name }}</span>
+                        </div>
+                    </td>
+                    <td class="px-6 py-5 text-xs text-gray-500 font-medium">{{ m.email }}</td>
+                    <td class="px-6 py-5">
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest border
+                            {% if m.role == 'Super Admin' %}bg-violet-50 text-violet-700 border-violet-100
+                            {% elif m.role == 'Project Manager' %}bg-blue-50 text-blue-700 border-blue-100
+                            {% else %}bg-gray-100 text-gray-600 border-gray-200{% endif %}">
+                            {{ m.role }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-5">{% include 'dashboard/components/badge.html' with status=m.status %}</td>
+                    <td class="px-6 py-5 text-right">
+                        <div
+                            class="flex gap-4 justify-end items-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button
+                                class="text-[10px] font-black text-indigo-600 hover:text-indigo-800 uppercase tracking-widest transition-colors">Edit</button>
+                            <button
+                                class="text-[10px] font-black text-red-500 hover:text-red-700 uppercase tracking-widest transition-colors">Deactivate</button>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="px-7 py-20 text-center">
+                        <p class="text-xs font-bold text-gray-300 uppercase tracking-widest">No team members yet</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,477 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Dashboard | ConfigHub{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-[#f4f6f9] p-7">
+
+    <!-- ── Top KPI Strip (no color cards, just clean numbers) ──────── -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-7">
+        <div class="bg-white rounded-2xl px-6 py-5 flex items-center justify-between shadow-sm border border-gray-100">
+            <div>
+                <div class="text-[9px] font-black text-gray-400 uppercase tracking-[0.18em] mb-1">Projects</div>
+                <div class="text-3xl font-black text-gray-900 leading-none">{{ total_projects_count }}</div>
+                <div class="text-[10px] text-gray-400 font-medium mt-1">{{ active_projects_count }} active</div>
+            </div>
+            <div
+                class="w-11 h-11 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-500">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                        d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10">
+                    </path>
+                </svg>
+            </div>
+        </div>
+        <div class="bg-white rounded-2xl px-6 py-5 flex items-center justify-between shadow-sm border border-gray-100">
+            <div>
+                <div class="text-[9px] font-black text-gray-400 uppercase tracking-[0.18em] mb-1">API Keys</div>
+                <div class="text-3xl font-black text-gray-900 leading-none">{{ active_keys_count }}</div>
+                <div class="text-[10px] text-gray-400 font-medium mt-1">active credentials</div>
+            </div>
+            <div
+                class="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-500">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                        d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z">
+                    </path>
+                </svg>
+            </div>
+        </div>
+        <div class="bg-white rounded-2xl px-6 py-5 flex items-center justify-between shadow-sm border border-gray-100">
+            <div>
+                <div class="text-[9px] font-black text-gray-400 uppercase tracking-[0.18em] mb-1">Templates</div>
+                <div class="text-3xl font-black text-gray-900 leading-none">{{ total_templates }}</div>
+                <div class="text-[10px] text-gray-400 font-medium mt-1">config presets</div>
+            </div>
+            <div
+                class="w-11 h-11 rounded-xl bg-violet-50 border border-violet-100 flex items-center justify-center text-violet-500">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                        d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z">
+                    </path>
+                </svg>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Main Grid ────────────────────────────────────────────────── -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- ── LEFT: Dynamic Line Chart ─────────────────────────────── -->
+        <div class="lg:col-span-8 flex flex-col gap-5">
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                <!-- Card Header -->
+                <div class="px-7 pt-6 pb-4 flex items-center justify-between border-b border-gray-50">
+                    <div>
+                        <h2 class="text-sm font-black text-gray-900 tracking-tight">Config Sync Activity</h2>
+                        <p class="text-[10px] text-gray-400 font-medium mt-0.5">API requests served across all projects
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2 bg-gray-50 border border-gray-100 rounded-xl p-1">
+                        <a href="?range=7"
+                            class="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all {% if current_range == 7 %}bg-white text-gray-900 shadow-sm{% else %}text-gray-400 hover:text-gray-600{% endif %}">7D</a>
+                        <a href="?range=30"
+                            class="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all {% if current_range == 30 %}bg-white text-gray-900 shadow-sm{% else %}text-gray-400 hover:text-gray-600{% endif %}">30D</a>
+                        <a href="?range=90"
+                            class="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all {% if current_range == 90 %}bg-white text-gray-900 shadow-sm{% else %}text-gray-400 hover:text-gray-600{% endif %}">90D</a>
+                    </div>
+                </div>
+
+                <!-- Chart.js Canvas -->
+                <div class="px-7 py-6">
+                    <div class="relative h-72">
+                        <canvas id="activityChart"></canvas>
+                    </div>
+                    <!-- X-axis Labels -->
+                    <div class="flex justify-between mt-3 px-1">
+                        {% for d in analytics_daily %}
+                        <span class="text-[9px] font-bold text-gray-300 uppercase tracking-wider">{{ d.day }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Projects Table -->
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                <div class="px-7 py-4 border-b border-gray-50 flex items-center justify-between">
+                    <h2 class="text-[11px] font-black text-gray-900 uppercase tracking-widest">Active Projects</h2>
+                    <a href="{% url 'projects' %}"
+                        class="text-[9px] font-black text-gray-400 hover:text-gray-700 uppercase tracking-widest transition-all">View
+                        All →</a>
+                </div>
+                <table class="w-full text-left">
+                    <thead>
+                        <tr
+                            class="text-[9px] font-black text-gray-300 uppercase tracking-widest border-b border-gray-50">
+                            <th class="px-7 py-3">Name</th>
+                            <th class="px-7 py-3">Status</th>
+                            <th class="px-7 py-3">Versions</th>
+                            <th class="px-7 py-3">Token Suffix</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-50">
+                        {% for p in projects|slice:":5" %}
+                        <tr class="hover:bg-gray-50/50 transition-colors">
+                            <td class="px-7 py-4">
+                                <a href="{% url 'project_detail' p.slug %}" class="text-xs font-bold text-gray-800 hover:text-indigo-600 transition-colors">{{ p.name }}</a>
+                                <div class="text-[9px] text-gray-400">{{ p.slug }}</div>
+                            </td>
+                            <td class="px-7 py-4">{% include 'dashboard/components/badge.html' with status=p.status size='sm' %}</td>
+                            <td class="px-7 py-4 text-xs font-bold text-gray-500">{{ p.versions.count }}</td>
+                            <td class="px-7 py-4"><code class="text-[10px] bg-gray-100 px-2 py-1 rounded font-mono text-gray-500">…{{ p.api_token|slice:"-6:" }}</code>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="px-7 py-10 text-center text-xs text-gray-300 font-bold">No projects
+                                yet</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ── RIGHT: Activity + System Cards ─────────────────────────── -->
+        <div class="lg:col-span-4 flex flex-col gap-5">
+            <!-- Platform Overview Card (Clean White, Real Data) -->
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                <!-- Header -->
+                <div class="px-5 py-4 border-b border-gray-50 flex items-center justify-between">
+                    <div>
+                        <h3 class="text-[11px] font-black text-gray-900 uppercase tracking-widest">Platform Overview
+                        </h3>
+                        <p class="text-[9px] text-gray-400 font-medium mt-0.5">Live snapshot of your ConfigHub workspace
+                        </p>
+                    </div>
+                    <span
+                        class="flex items-center gap-1.5 text-[9px] font-black text-emerald-600 bg-emerald-50 border border-emerald-100 px-2.5 py-1 rounded-full uppercase tracking-widest">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                        Live
+                    </span>
+                </div>
+
+                <!-- Stat Rows -->
+                <div class="divide-y divide-gray-50">
+                    <!-- Projects breakdown -->
+                    <div class="px-5 py-3.5 flex items-center justify-between hover:bg-gray-50/50 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <div
+                                class="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-500">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10">
+                                    </path>
+                                </svg>
+                            </div>
+                            <div>
+                                <div class="text-[11px] font-bold text-gray-800">Total Projects</div>
+                                <div class="text-[9px] text-gray-400">{{ active_projects_count }} active · {{ upcoming_projects }} upcoming</div>
+                            </div>
+                        </div>
+                        <div class="text-lg font-black text-gray-900">{{ total_projects_count }}</div>
+                    </div>
+
+                    <!-- Versions breakdown -->
+                    <div class="px-5 py-3.5 flex items-center justify-between hover:bg-gray-50/50 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <div
+                                class="w-7 h-7 rounded-lg bg-violet-50 border border-violet-100 flex items-center justify-center text-violet-500">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2">
+                                    </path>
+                                </svg>
+                            </div>
+                            <div>
+                                <div class="text-[11px] font-bold text-gray-800">Version Environments</div>
+                                <div class="text-[9px] text-gray-400">{{ development_versions }} dev · {{ beta_versions }} beta</div>
+                            </div>
+                        </div>
+                        <div class="text-lg font-black text-gray-900">{{ development_versions|add:beta_versions }}</div>
+                    </div>
+
+                    <!-- API Keys -->
+                    <div class="px-5 py-3.5 flex items-center justify-between hover:bg-gray-50/50 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <div
+                                class="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-500">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z">
+                                    </path>
+                                </svg>
+                            </div>
+                            <div>
+                                <div class="text-[11px] font-bold text-gray-800">Service API Keys</div>
+                                <div class="text-[9px] text-gray-400">{{ active_keys_count }} active credentials in use
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-lg font-black text-gray-900">{{ total_keys }}</div>
+                    </div>
+
+                    <!-- Config Templates -->
+                    <div class="px-5 py-3.5 flex items-center justify-between hover:bg-gray-50/50 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <div
+                                class="w-7 h-7 rounded-lg bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-500">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z">
+                                    </path>
+                                </svg>
+                            </div>
+                            <div>
+                                <div class="text-[11px] font-bold text-gray-800">Config Templates</div>
+                                <div class="text-[9px] text-gray-400">Pre-defined configuration presets</div>
+                            </div>
+                        </div>
+                        <div class="text-lg font-black text-gray-900">{{ total_templates }}</div>
+                    </div>
+                </div>
+
+                <!-- Footer -->
+                <div class="px-5 py-3 bg-gray-50 border-t border-gray-100 flex items-center justify-between">
+                    <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest">Total API Hits</span>
+                    <span class="text-[11px] font-black text-indigo-600">{{ total_hits }}</span>
+                </div>
+            </div>
+
+            <!-- Project API Activity Leaderboard -->
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
+                <!-- Header -->
+                <div class="px-6 py-5 border-b border-gray-50 flex items-center justify-between bg-white">
+                    <div>
+                        <h2 class="text-[10px] font-black text-gray-900 uppercase tracking-[0.2em]">Project Activity
+                        </h2>
+                        <p class="text-[10px] text-gray-400 font-medium mt-0.5">Audit events across workspace</p>
+                    </div>
+                    <div class="flex items-center gap-4">
+
+                        <div class="text-right">
+                            <div class="text-lg font-black text-gray-900 leading-none">{{ total_hits }}</div>
+                            <div class="text-[8px] font-bold text-gray-400 uppercase tracking-widest">Total Events</div>
+                        </div>
+                        <div class="h-8 w-px bg-gray-100"></div>
+                        <div
+                            class="flex items-center gap-1.5 px-2.5 py-1 bg-indigo-50/50 border border-indigo-100 rounded-full">
+                            <span class="w-1 h-1 rounded-full bg-indigo-500 animate-pulse"></span>
+                            <span
+                                class="text-[8px] font-black text-indigo-600 uppercase tracking-widest">Real-time</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Leaderboard List -->
+                <div class="divide-y divide-gray-50 bg-white">
+                    {% for entry in per_project_hits %}
+                    <div class="px-6 py-4 hover:bg-gray-50/30 transition-all duration-300">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-3">
+                                <!-- Subtle Rank Indicator -->
+                                <div class="w-5 h-5 flex items-center justify-center rounded-md text-[9px] font-black border {% if forloop.counter == 1 %}bg-gray-900 border-gray-900 text-white{% else %}bg-white border-gray-200 text-gray-400{% endif %}">
+                                    {{ forloop.counter }}
+                                </div>
+                                <!-- Project Info -->
+                                <div class="flex items-center gap-2.5">
+                                    <div
+                                        class="w-8 h-8 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-center text-[10px] font-black text-gray-500">
+                                        {{ entry.project.name|slice:":2"|upper }}
+                                    </div>
+                                    <div>
+                                        <a href="{% url 'project_detail' entry.project.slug %}"
+                                            class="text-[11px] font-extrabold text-gray-900 hover:text-indigo-600 transition-colors block leading-none">
+                                            {{ entry.project.name }}
+                                        </a>
+                                        <div
+                                            class="text-[9px] text-gray-400 font-medium mt-1 uppercase tracking-tighter">
+                                            {{ entry.project.slug }}</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Hits & Percentage -->
+                            <div class="text-right">
+                                <div class="text-sm font-black text-gray-900 leading-none">{{ entry.hits }}</div>
+                            </div>
+
+                        </div>
+
+                        <!-- Professional Slim Progress Bar -->
+                        <div class="relative w-full h-1 bg-gray-100 rounded-full overflow-hidden">
+                            <div class="absolute inset-y-0 left-0 rounded-full transition-all duration-1000 ease-out {% if forloop.counter == 1 %}bg-indigo-500{% else %}bg-gray-300{% endif %}"
+                                style="width: {{ entry.pct }}%">
+                            </div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="px-6 py-12 text-center">
+                        <div
+                            class="w-10 h-10 rounded-xl bg-gray-50 flex items-center justify-center mx-auto mb-3 opacity-50">
+                            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                                    d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                            </svg>
+                        </div>
+                        <p class="text-[9px] font-black text-gray-400 uppercase tracking-widest">No project activity
+                            recorded</p>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- Footer -->
+                <div class="px-6 py-3 bg-gray-50/50 border-t border-gray-50">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[9px] text-gray-400 font-bold uppercase tracking-widest">Aggregate
+                            Traffic</span>
+                        <a href="{% url 'audit_logs' %}"
+                            class="text-[9px] font-black text-gray-400 hover:text-indigo-600 uppercase tracking-widest transition-colors">View
+                            Logs →</a>
+                    </div>
+                </div>
+            </div>
+
+
+            <!-- Recent Activity -->
+            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm flex-1 flex flex-col overflow-hidden">
+                <div class="px-6 py-4 border-b border-gray-50 flex items-center justify-between">
+                    <h2 class="text-[11px] font-black text-gray-900 uppercase tracking-widest">Recent Activity</h2>
+                    <a href="{% url 'audit_logs' %}"
+                        class="text-[9px] font-black text-gray-400 hover:text-indigo-600 uppercase tracking-widest transition-all">All
+                        →</a>
+                </div>
+                <div class="divide-y divide-gray-50 flex-1">
+                    {% for a in recent_activity %}
+                    <div class="flex gap-4 px-6 py-4 hover:bg-gray-50/50 transition-colors">
+                        <div class="w-7 h-7 rounded-lg flex-shrink-0 flex items-center justify-center border {% if a.action == 'fetched' or a.entity == 'API' %}bg-indigo-50 border-indigo-100 text-indigo-600{% elif a.action == 'deleted' %}bg-red-50 border-red-100 text-red-500{% elif a.action == 'created' %}bg-emerald-50 border-emerald-100 text-emerald-600{% else %}bg-gray-50 border-gray-100 text-gray-400{% endif %}">
+                            {% if a.action == 'fetched' or a.entity == 'API' %}
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                            </svg>
+                            {% elif a.action == 'deleted' %}
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16">
+                                </path>
+                            </svg>
+                            {% elif a.action == 'created' %}
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 4v16m8-8H4"></path>
+                            </svg>
+                            {% else %}
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z">
+                                </path>
+                            </svg>
+                            {% endif %}
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-[10px] font-medium text-gray-700 leading-tight truncate">{{ a.detail }}</div>
+                            <div class="text-[9px] text-gray-400 font-bold uppercase tracking-widest mt-0.5">{{ a.timestamp|timesince }} ago</div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="flex flex-col items-center justify-center py-12 text-center">
+                        <svg class="w-8 h-8 text-gray-200 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        <p class="text-[9px] font-black text-gray-300 uppercase tracking-widest">No activity yet</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+    (function () {
+        const labels = [{% for d in analytics_daily %}"{{ d.day }}"{% if not forloop.last %}, {% endif %} {% endfor %}];
+    const data = [{% for d in analytics_daily %}{{ d.requests }}{% if not forloop.last %}, {% endif %}{% endfor %}];
+
+    const ctx = document.getElementById('activityChart');
+    if (!ctx) return;
+
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'API Requests',
+                data: data,
+                borderColor: 'rgb(99,102,241)',
+                backgroundColor: function (context) {
+                    const chart = context.chart;
+                    const { ctx: c, chartArea } = chart;
+                    if (!chartArea) return 'transparent';
+                    const gradient = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+                    gradient.addColorStop(0, 'rgba(99,102,241,0.18)');
+                    gradient.addColorStop(1, 'rgba(99,102,241,0)');
+                    return gradient;
+                },
+                fill: true,
+                tension: 0.42,
+                borderWidth: 2.5,
+                pointRadius: 4,
+                pointBackgroundColor: '#fff',
+                pointBorderColor: 'rgb(99,102,241)',
+                pointBorderWidth: 2,
+                pointHoverRadius: 6,
+                pointHoverBackgroundColor: 'rgb(99,102,241)',
+                pointHoverBorderColor: '#fff',
+                pointHoverBorderWidth: 2,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#0f172a',
+                    titleColor: '#94a3b8',
+                    bodyColor: '#ffffff',
+                    titleFont: { size: 10, weight: '800', family: "'Inter', sans-serif" },
+                    bodyFont: { size: 13, weight: '900', family: "'Inter', sans-serif" },
+                    padding: 12,
+                    cornerRadius: 10,
+                    displayColors: false,
+                    callbacks: {
+                        title: (items) => items[0].label,
+                        label: (item) => item.raw + ' requests',
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    display: false,  // hide axis — we render labels manually below
+                },
+                y: {
+                    border: { display: false },
+                    grid: { color: 'rgba(0,0,0,0.04)', drawTicks: false },
+                    ticks: {
+                        color: '#d1d5db',
+                        font: { size: 9, weight: '800', family: "'Inter', sans-serif" },
+                        padding: 10,
+                        maxTicksLimit: 5,
+                        callback: (v) => v === 0 ? '0' : v,
+                    },
+                    beginAtZero: true,
+                }
+            }
+        }
+    });
+}) ();
+</script>
+{% endblock %}
+{% endblock %}

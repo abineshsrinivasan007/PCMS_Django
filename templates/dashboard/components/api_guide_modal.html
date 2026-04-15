@@ -1,0 +1,96 @@
+<div id="apiGuideModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    <div class="flex min-h-screen items-center justify-center p-4 text-center sm:p-0">
+        <div class="fixed inset-0 bg-gray-900/60 transition-opacity backdrop-blur-sm" onclick="toggleApiGuideModal()"></div>
+
+        <div class="relative w-full max-w-2xl transform rounded-2xl bg-white shadow-2xl transition-all border border-gray-100 p-0 text-left">
+            <!-- Header -->
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+                    </div>
+                    <h3 class="text-base font-bold text-gray-900">Developer Integration Guide</h3>
+                </div>
+                <button onclick="toggleApiGuideModal()" type="button" class="text-gray-400 hover:text-gray-900 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <div class="p-6">
+                <div class="space-y-6">
+                    <!-- Project Token Section -->
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-2">Your Project Secret Token</label>
+                        <div class="flex items-center gap-2">
+                            <code class="flex-1 px-4 py-3 bg-gray-950 text-indigo-400 rounded-xl text-sm font-mono border border-gray-800 shadow-inner break-all">{{ project.api_token }}</code>
+                            <button onclick="copyToClipboard('{{ project.api_token }}')" class="px-4 py-3 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl transition-all">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                            </button>
+                        </div>
+                        <p class="mt-2 text-[10px] text-gray-400 font-medium italic">Keep this token secure. It allows full access to all configurations in this project.</p>
+                    </div>
+
+                    <!-- Base URL -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="p-4 bg-gray-50 border border-gray-200 rounded-xl">
+                            <div class="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">API Endpoint</div>
+                            <div class="text-xs font-mono font-bold text-gray-700">/api/v1/config/</div>
+                        </div>
+                        <div class="p-4 bg-gray-50 border border-gray-200 rounded-xl">
+                            <div class="text-[9px] font-bold text-gray-400 uppercase tracking-widest mb-1">Method</div>
+                            <div class="text-xs font-mono font-bold text-gray-700">GET</div>
+                        </div>
+                    </div>
+
+                    <!-- Code Snippets -->
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest">Example: Python (Requests)</label>
+                        </div>
+                        <pre class="w-full px-4 py-4 bg-gray-900 text-gray-300 rounded-xl text-[11px] font-mono overflow-x-auto border border-gray-800 custom-scrollbar">
+import requests
+
+url = "http://your-domain.com/api/v1/config/"
+headers = {
+    "X-Project-Token": "{{ project.api_token }}"
+}
+# Optional: ?version=v1 to get a specific version
+response = requests.get(url, headers=headers)
+configs = response.json()
+
+print(f"Connected to: {configs['project']}")
+print(f"Database Host: {configs['configs'].get('DB_HOST')}")
+</pre>
+                    </div>
+
+                    <!-- Features Info -->
+                    <div class="p-4 bg-indigo-50/50 border border-indigo-100 rounded-xl flex gap-3">
+                        <svg class="w-5 h-5 text-indigo-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        <div class="text-[11px] text-indigo-700 leading-relaxed font-medium">
+                            <strong class="block mb-0.5">Automated Versioning</strong>
+                            By default, the API returns the <b>Primary Version</b>. To serve a different configuration for Staging or Dev, simply specify the version label in your query: <code>?version=v2.0-beta</code>.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 border-t border-gray-100 flex justify-end">
+                <button onclick="toggleApiGuideModal()" class="px-6 py-2 bg-gray-900 text-white rounded-lg text-xs font-bold hover:bg-black transition-all shadow-lg">
+                    Got it
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function toggleApiGuideModal() {
+        const modal = document.getElementById('apiGuideModal');
+        modal.classList.toggle('hidden');
+        if (!modal.classList.contains('hidden')) {
+            document.body.style.overflow = 'hidden';
+        } else {
+            document.body.style.overflow = 'auto';
+        }
+    }
+</script>

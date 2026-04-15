@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+
+{% block title %}Compare Versions — {{ project.name }}{% endblock %}
+
+{% block content %}
+<div class="px-6 py-8 flex flex-col items-center justify-center min-h-[70vh]">
+    <div class="max-w-2xl w-full">
+        <!-- Breadcrumbs -->
+        <div class="flex items-center gap-2 text-[10px] text-gray-400 mb-2 font-bold uppercase tracking-widest">
+            <a href="{% url 'projects' %}" class="hover:text-gray-900 transition-colors">Projects</a>
+            <span class="text-gray-300">/</span>
+            <a href="{% url 'project_detail' project.slug %}" class="hover:text-gray-900 transition-colors">{{ project.slug }}</a>
+            <span class="text-gray-300">/</span>
+            <span class="text-gray-400">Compare</span>
+        </div>
+
+        <div class="bg-white border border-gray-100 rounded-3xl p-8 shadow-xl shadow-gray-100/50">
+            <div class="flex items-center gap-4 mb-8">
+                <div class="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-200">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-black text-gray-900 tracking-tight">Compare Environments</h1>
+                    <p class="text-xs text-gray-500 font-medium">Select two versions of <b>{{ project.name }}</b> to see exactly what changed.</p>
+                </div>
+            </div>
+
+            {% if versions|length >= 2 %}
+            <form action="{% url 'compare_versions' %}" method="GET" class="space-y-8">
+                <div class="grid grid-cols-2 gap-8 items-center relative">
+                    <!-- Connector line -->
+                    <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-px bg-gray-100"></div>
+
+                    <!-- Base Version Selection -->
+                    <div class="space-y-3">
+                        <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest">Base Version (Old)</label>
+                        <div class="relative group">
+                            <select name="base" class="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-4 text-sm font-bold text-gray-900 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-600 transition-all appearance-none cursor-pointer">
+                                {% for v in versions %}
+                                    <option value="{{ v.id }}" {% if forloop.last %}selected{% endif %}>
+                                        {{ v.label }} ({{ v.status|upper }}) — {{ v.created_at|date:"M d" }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                            <div class="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-50">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Head Version Selection -->
+                    <div class="space-y-3">
+                        <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest">Target Version (New)</label>
+                        <div class="relative group">
+                            <select name="head" class="w-full bg-gray-50 border border-gray-200 rounded-2xl px-4 py-4 text-sm font-bold text-gray-900 focus:outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-600 transition-all appearance-none cursor-pointer">
+                                {% for v in versions %}
+                                    <option value="{{ v.id }}" {% if forloop.first %}selected{% endif %}>
+                                        {{ v.label }} ({{ v.status|upper }}) — {{ v.created_at|date:"M d" }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                            <div class="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-50">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-4">
+                    <button type="submit" class="w-full bg-gray-900 hover:bg-black text-white py-4 rounded-2xl text-sm font-bold transition-all shadow-xl shadow-gray-200 flex items-center justify-center gap-2 group">
+                        Compare Now
+                        <svg class="w-4 h-4 transition-transform group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                    </button>
+                    <p class="text-center mt-6 text-[10px] text-gray-400 font-bold uppercase tracking-widest">
+                        Tip: You can compare across teams if projects share slugs
+                    </p>
+                </div>
+            </form>
+            {% else %}
+            <!-- Insufficient Versions State -->
+            <div class="py-6 flex flex-col items-center text-center">
+                <div class="w-16 h-16 rounded-full bg-amber-50 flex items-center justify-center text-amber-500 mb-6 border border-amber-100">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                    </svg>
+                </div>
+                <h3 class="text-base font-black text-gray-900 mb-2">Insufficient Versions</h3>
+                <p class="text-xs text-gray-500 max-w-xs mx-auto mb-8 leading-relaxed">
+                    Comparison requires at least two distinct versions. Currently, <b>{{ project.name }}</b> only has one environment configuration.
+                </p>
+                <div class="flex flex-col gap-3 w-full">
+                    <a href="{% url 'project_detail' project.slug %}" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-4 rounded-2xl text-sm font-bold transition-all shadow-lg shadow-indigo-100 flex items-center justify-center gap-2 group">
+                        Create New Version (Clone)
+                        <svg class="w-4 h-4 transition-transform group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    </a>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

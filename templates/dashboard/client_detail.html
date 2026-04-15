@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ client.name }} | ConfigHub{% endblock %}
+{% block page_title %}{{ client.name }}{% endblock %}
+{% block page_path %}/clients/{{ client.id }}{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <div class="text-xs text-gray-400 mb-1">
+        <a href="{% url 'clients' %}" class="hover:text-blue-500">Clients</a> / 
+        {{ client.name }}
+    </div>
+    <div class="flex items-center justify-between">
+        <h1 class="text-xl font-semibold text-gray-900">{{ client.name }}</h1>
+        <div class="flex gap-2">
+            <button class="bg-white text-gray-700 border border-gray-200 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-all">Rotate access token</button>
+            <button class="bg-white text-gray-700 border border-gray-200 px-4 py-2 rounded-lg text-sm font-medium hover:bg-gray-50 transition-all">Update Metadata</button>
+            {% if client.status == 'active' %}
+            <form action="{% url 'delete_client' client.pk %}" method="POST" onsubmit="return confirm('Suspend this client?')">
+                {% csrf_token %}
+                <button type="submit" class="bg-red-50 text-red-600 border border-red-100 px-4 py-2 rounded-lg text-sm font-medium hover:bg-red-100 transition-all">Revoke Access</button>
+            </form>
+            {% else %}
+            <button class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition-all">Restore Access</button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+    <!-- Client Info Card -->
+    <div class="bg-white border border-gray-200 rounded-xl shadow-sm p-6">
+        <div class="flex items-center gap-4 mb-6">
+            <div class="w-14 h-14 rounded-2xl bg-blue-50 flex items-center justify-center text-blue-600 text-xl font-bold border border-blue-100 shadow-sm">
+                {{ client.name|slice:":2"|upper }}
+            </div>
+            <div>
+                <div class="text-lg font-bold text-gray-900">{{ client.name }}</div>
+                {% include 'dashboard/components/badge.html' with status=client.status %}
+            </div>
+        </div>
+        <div class="space-y-4 text-sm">
+            <div class="flex items-center border-b border-gray-50 pb-3 last:border-0 last:pb-0">
+                <span class="text-gray-400 w-24 flex-shrink-0 font-medium">Contact</span>
+                <span class="text-gray-700 font-medium">{{ client.email }}</span>
+            </div>
+            <div class="flex items-center border-b border-gray-50 pb-3 last:border-0 last:pb-0">
+                <span class="text-gray-400 w-24 flex-shrink-0 font-medium">Phone</span>
+                <span class="text-gray-700">{{ client.phone|default:"—" }}</span>
+            </div>
+            <div class="flex items-center">
+                <span class="text-gray-400 w-24 flex-shrink-0 font-medium">Onboarded</span>
+                <span class="text-gray-700">{{ client.created_at|date:"M d, Y" }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Access Token Card -->
+    <div class="bg-white border border-gray-200 rounded-xl shadow-sm p-6">
+        <div class="text-xs text-gray-400 uppercase tracking-widest font-bold mb-3">Access Token (Public Key)</div>
+        <div class="flex items-center gap-3 p-3 bg-gray-50 border border-gray-100 rounded-xl mb-4 group/token">
+            <code id="tokenDisplay" class="text-sm font-mono text-gray-600 truncate flex-1 tabular-nums mt-0.5" data-token="{{ client.token }}">••••••••••••••••••••••••••••••••</code>
+            <button onclick="toggleTokenReveal()" class="text-[10px] font-black uppercase tracking-widest text-blue-600 hover:text-blue-800 whitespace-nowrap px-2 py-1 bg-blue-50 rounded-md transition-all">Reveal</button>
+        </div>
+        <div class="text-xs text-gray-400 leading-relaxed mb-6">
+            This token is used by the external client <span class="font-bold text-gray-600">{{ client.name }}</span> to authenticate against our PCMS API to fetch runtime secrets.
+        </div>
+        <div class="p-4 bg-gray-950 rounded-xl">
+            <div class="text-[10px] text-gray-500 uppercase tracking-widest font-bold mb-2">REST API Authentication Header</div>
+            <code class="text-xs font-mono text-blue-400">X-API-TOKEN: {{ client.token|slice:":12" }}...</code>
+        </div>
+    </div>
+</div>
+
+<div class="bg-white border border-gray-200 rounded-xl shadow-sm p-6 mb-12">
+    <div class="text-sm font-bold text-gray-900 mb-1">Assigned Projects</div>
+    <div class="text-xs text-gray-400 mb-6">This client has requested access to the following projects.</div>
+    
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {% for p in client.project_set.all %}
+        <a href="{% url 'project_detail' p.slug %}" class="p-4 border border-gray-100 rounded-xl flex items-center justify-between group hover:border-blue-100 hover:bg-blue-50/10 transition-all cursor-pointer">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-lg bg-gray-50 group-hover:bg-white flex items-center justify-center text-gray-400 group-hover:text-blue-500 text-xs font-mono transition-all">◫</div>
+                <div class="text-sm font-bold text-gray-700">{{ p.name }}</div>
+            </div>
+            <div class="w-2 h-2 rounded-full bg-emerald-500 shadow-sm shadow-emerald-500/20"></div>
+        </a>
+        {% empty %}
+        <div class="col-span-full py-8 text-center bg-gray-50/50 rounded-xl border border-dashed border-gray-200">
+            <p class="text-xs font-bold text-gray-400 uppercase tracking-widest">No projects assigned to this client</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function toggleTokenReveal() {
+        const display = document.getElementById('tokenDisplay');
+        const token = display.getAttribute('data-token');
+        const button = event.currentTarget;
+        
+        if (display.textContent.includes('•')) {
+            display.textContent = token;
+            button.textContent = 'Hide';
+            button.classList.replace('bg-blue-50', 'bg-gray-100');
+            button.classList.replace('text-blue-600', 'text-gray-500');
+        } else {
+            display.textContent = '••••••••••••••••••••••••••••••••';
+            button.textContent = 'Reveal';
+            button.classList.replace('bg-gray-100', 'bg-blue-50');
+            button.classList.replace('text-gray-500', 'text-blue-600');
+        }
+    }
+</script>
+{% endblock %}

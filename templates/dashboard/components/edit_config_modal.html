@@ -1,0 +1,103 @@
+<div id="editConfigModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    <div class="flex min-h-screen items-center justify-center p-4 text-center sm:p-0">
+        <div class="fixed inset-0 bg-gray-900/60 transition-opacity backdrop-blur-sm" onclick="toggleEditConfigModal()"></div>
+
+        <div class="relative w-full max-w-lg transform rounded-2xl bg-white shadow-2xl transition-all border border-gray-100 p-0 text-left">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h3 class="text-base font-bold text-gray-900">Edit Configuration</h3>
+                <button onclick="toggleEditConfigModal()" class="text-gray-400 hover:text-gray-900 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <form id="editConfigForm" method="POST" class="p-6">
+                {% csrf_token %}
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Group (Optional)</label>
+                        <input type="text" name="group_name" id="edit_config_group" list="editGroupList" placeholder="e.g. DATABASE"
+                            class="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all font-mono uppercase">
+                        <datalist id="editGroupList">
+                            {% for group in existing_groups %}
+                            <option value="{{ group }}">
+                            {% endfor %}
+                        </datalist>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Key *</label>
+                        <input type="text" name="key" id="edit_config_key" required readonly
+                            class="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-mono text-gray-400 focus:ring-0">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Value *</label>
+                        <input type="text" name="value" id="edit_config_value" required 
+                            class="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Type</label>
+                        <select name="type" id="edit_config_type" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all appearance-none cursor-pointer">
+                            <option value="string">String</option>
+                            <option value="integer">Integer</option>
+                            <option value="boolean">Boolean</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Description</label>
+                    <textarea name="description" id="edit_config_description" rows="3"
+                        class="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all"></textarea>
+                </div>
+
+                <div class="mb-6 bg-gray-50 p-4 rounded-xl border border-gray-100">
+                    <label class="flex items-center gap-3 cursor-pointer group">
+                        <div class="relative flex items-center">
+                            <input type="checkbox" name="is_sensitive" id="edit_config_is_sensitive" class="peer appearance-none w-5 h-5 border-2 border-gray-200 rounded-lg checked:bg-indigo-600 checked:border-indigo-600 transition-all cursor-pointer">
+                            <svg class="absolute w-3.5 h-3.5 text-white opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none left-[3px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                        </div>
+                        <div class="flex flex-col">
+                            <span class="text-xs font-bold text-gray-700 group-hover:text-indigo-600 transition-colors">Sensitive Value</span>
+                            <span class="text-[10px] text-gray-400 leading-tight">Apply password masking and lock visibility in the UI.</span>
+                        </div>
+                    </label>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-2">
+                    <button type="button" onclick="toggleEditConfigModal()" 
+                        class="px-6 py-2 border border-gray-200 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-50 transition-all">
+                        Cancel
+                    </button>
+                    <button type="submit" 
+                        class="px-6 py-2 bg-gray-900 text-white rounded-xl text-xs font-bold shadow-lg hover:bg-black transition-all">
+                        Save Config
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function toggleEditConfigModal(id, key, value, type, description, is_sensitive, group_name) {
+        const modal = document.getElementById('editConfigModal');
+        const form = document.getElementById('editConfigForm');
+        
+        if (id) {
+            form.action = `/configs/${id}/edit/`;
+            document.getElementById('edit_config_key').value = key;
+            document.getElementById('edit_config_group').value = group_name;
+            document.getElementById('edit_config_value').value = value;
+            document.getElementById('edit_config_type').value = type;
+            document.getElementById('edit_config_description').value = description;
+            document.getElementById('edit_config_is_sensitive').checked = is_sensitive === 'True';
+            modal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        } else {
+            modal.classList.add('hidden');
+            document.body.style.overflow = 'auto';
+        }
+    }
+</script>

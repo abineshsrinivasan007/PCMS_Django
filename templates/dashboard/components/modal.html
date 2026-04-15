@@ -1,0 +1,19 @@
+<div id="{{ id }}" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <!-- Backdrop -->
+    <div class="fixed inset-0 bg-gray-900/40 backdrop-blur-sm transition-opacity" onclick="toggleModal('{{ id }}')"></div>
+    
+    <!-- Modal Content -->
+    <div class="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden animate-slideUp">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-gray-50/50">
+            <h2 class="text-lg font-bold text-gray-900 tracking-tight">{{ title }}</h2>
+            <button onclick="toggleModal('{{ id }}')" class="text-gray-400 hover:text-gray-600 transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        <div class="p-6 overflow-y-auto max-h-[80vh]">
+            {{ content|safe }}
+        </div>
+    </div>
+</div>

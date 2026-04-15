@@ -1,0 +1,248 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Templates | ConfigHub{% endblock %}
+{% block page_title %}Config Templates{% endblock %}
+{% block page_path %}/templates{% endblock %}
+
+{% block content %}
+<div class="px-8 py-8 bg-[#f4f6f9] min-h-screen">
+
+<!-- Page Header -->
+<div class="flex items-center justify-between mb-8">
+    <div>
+        <h1 class="text-2xl font-black text-gray-900 tracking-tight">Config Templates</h1>
+        <p class="text-sm text-gray-400 font-medium mt-1">Define reusable field groups for your configurations</p>
+    </div>
+    <button onclick="toggleTemplateModal()"
+        class="bg-gray-900 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-black transition-all flex items-center gap-2 shadow-lg shadow-gray-200">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+        Create Template
+    </button>
+</div>
+
+<!-- Template Cards Grid -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for template in templates %}
+    <div class="bg-white border border-gray-100 rounded-2xl p-7 shadow-sm hover:shadow-md transition-all group relative">
+        <div class="flex items-start justify-between mb-5">
+            <div class="p-3 bg-gray-50 rounded-xl border border-gray-100 group-hover:bg-indigo-50 group-hover:border-indigo-100 transition-colors">
+                <svg class="w-5 h-5 text-gray-400 group-hover:text-indigo-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                </svg>
+            </div>
+            <!-- Action buttons: Edit + Delete -->
+            <div class="flex items-center gap-1">
+                <button type="button" onclick="openEditModal({{ template.id }})"
+                    class="text-gray-300 hover:text-indigo-500 transition-colors p-1.5 rounded-lg hover:bg-indigo-50" title="Edit Template">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                </button>
+                <form action="{% url 'delete_config_template' template.id %}" method="POST" onsubmit="return confirm('Deleted templates cannot be recovered. Continue?')">
+                    {% csrf_token %}
+                    <button type="submit" class="text-gray-300 hover:text-red-500 transition-colors p-1.5 rounded-lg hover:bg-red-50" title="Delete Template">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <h3 class="font-bold text-gray-900 mb-2 group-hover:text-indigo-600 transition-colors text-base leading-tight">{{ template.name }}</h3>
+        <p class="text-xs text-gray-400 mb-6 line-clamp-2 leading-relaxed">{{ template.description|default:"No description provided." }}</p>
+
+        <div class="flex items-center justify-between pt-5 border-t border-gray-50">
+            <div>
+                <span class="text-[9px] font-black text-gray-300 uppercase tracking-widest block mb-0.5">Group</span>
+                <span class="text-xs font-bold text-gray-700 uppercase">{{ template.group_name }}</span>
+            </div>
+            <div class="text-right">
+                <span class="text-[9px] font-black text-gray-300 uppercase tracking-widest block mb-0.5">Fields</span>
+                <span class="text-sm font-black text-gray-900">{{ template.fields_schema|length }}</span>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-span-full py-20 text-center bg-white rounded-2xl border border-dashed border-gray-200">
+        <div class="w-12 h-12 bg-gray-50 rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <svg class="w-6 h-6 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+        </div>
+        <p class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">No templates defined yet</p>
+        <button onclick="toggleTemplateModal()" class="text-xs font-black text-indigo-600 hover:underline">+ Create your first template</button>
+    </div>
+    {% endfor %}
+</div>
+
+
+<!-- ── Create Template Modal ──────────────────────────────────────── -->
+<div id="templateModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-modal="true">
+    <div class="flex min-h-screen items-center justify-center p-4">
+        <div class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm" onclick="toggleTemplateModal()"></div>
+        <div class="relative w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-gray-100 text-left">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold text-gray-900">Create Configuration Template</h3>
+                    <p class="text-[10px] text-gray-500 font-medium">Define a reusable schema for configurations</p>
+                </div>
+                <button onclick="toggleTemplateModal()" type="button" class="text-gray-400 hover:text-gray-900 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <form action="{% url 'create_config_template' %}" method="POST" class="p-6">
+                {% csrf_token %}
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Template Name *</label>
+                        <input type="text" name="name" required placeholder="e.g. My Custom Database" class="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Group Name *</label>
+                        <input type="text" name="group_name" required placeholder="e.g. MY_GROUP" class="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all font-mono uppercase">
+                    </div>
+                </div>
+                <div class="mb-6">
+                    <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Description</label>
+                    <textarea name="description" placeholder="What is this template for?" rows="2" class="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all"></textarea>
+                </div>
+                <div class="mb-4 flex items-center justify-between">
+                    <h4 class="text-[10px] font-black text-gray-900 uppercase tracking-widest">Field Schema</h4>
+                    <button type="button" onclick="addFieldRow('fieldsContainer')" class="text-indigo-600 hover:text-indigo-700 text-xs font-black uppercase tracking-widest">+ Add Field</button>
+                </div>
+                <div id="fieldsContainer" class="space-y-3 mb-6 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar"></div>
+                <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-50">
+                    <button type="button" onclick="toggleTemplateModal()" class="px-6 py-2 border border-gray-200 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-50 transition-all">Cancel</button>
+                    <button type="submit" class="px-6 py-2 bg-gray-900 text-white rounded-xl text-xs font-bold shadow-lg hover:bg-black transition-all">Create Template</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<!-- ── Edit Template Modal ────────────────────────────────────────── -->
+<div id="editTemplateModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-modal="true">
+    <div class="flex min-h-screen items-center justify-center p-4">
+        <div class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm" onclick="closeEditModal()"></div>
+        <div class="relative w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-gray-100 text-left">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold text-gray-900">Edit Configuration Template</h3>
+                    <p class="text-[10px] text-gray-500 font-medium">Modify the template name, group, and fields</p>
+                </div>
+                <button onclick="closeEditModal()" type="button" class="text-gray-400 hover:text-gray-900 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <form id="editTemplateForm" action="" method="POST" class="p-6">
+                {% csrf_token %}
+                <div class="grid grid-cols-2 gap-4 mb-4">
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Template Name *</label>
+                        <input id="editName" type="text" name="name" required class="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Group Name *</label>
+                        <input id="editGroupName" type="text" name="group_name" required class="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all font-mono uppercase">
+                    </div>
+                </div>
+                <div class="mb-6">
+                    <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Description</label>
+                    <textarea id="editDescription" name="description" rows="2" class="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all"></textarea>
+                </div>
+                <div class="mb-4 flex items-center justify-between">
+                    <h4 class="text-[10px] font-black text-gray-900 uppercase tracking-widest">Field Schema</h4>
+                    <button type="button" onclick="addFieldRow('editFieldsContainer')" class="text-indigo-600 hover:text-indigo-700 text-xs font-black uppercase tracking-widest">+ Add Field</button>
+                </div>
+                <div id="editFieldsContainer" class="space-y-3 mb-6 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar"></div>
+                <div class="flex items-center justify-end gap-3 pt-4 border-t border-gray-50">
+                    <button type="button" onclick="closeEditModal()" class="px-6 py-2 border border-gray-200 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-50 transition-all">Cancel</button>
+                    <button type="submit" class="px-6 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow-lg hover:bg-indigo-700 transition-all">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+<script>
+    function toggleTemplateModal() {
+        const modal = document.getElementById('templateModal');
+        modal.classList.toggle('hidden');
+        if (!modal.classList.contains('hidden') && document.getElementById('fieldsContainer').children.length === 0) {
+            addFieldRow('fieldsContainer');
+        }
+    }
+
+    function openEditModal(templateId) {
+        fetch(`/templates/${templateId}/edit/`)
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('editTemplateForm').action = `/templates/${templateId}/edit/`;
+                document.getElementById('editName').value        = data.name;
+                document.getElementById('editGroupName').value   = data.group_name;
+                document.getElementById('editDescription').value = data.description;
+                const container = document.getElementById('editFieldsContainer');
+                container.innerHTML = '';
+                (data.fields_schema || []).forEach(field => addFieldRow('editFieldsContainer', field));
+                if (container.children.length === 0) addFieldRow('editFieldsContainer');
+                document.getElementById('editTemplateModal').classList.remove('hidden');
+            })
+            .catch(() => alert('Could not load template data. Please try again.'));
+    }
+
+    function closeEditModal() {
+        document.getElementById('editTemplateModal').classList.add('hidden');
+    }
+
+    function addFieldRow(containerId, existing) {
+        const container = document.getElementById(containerId);
+        const f = existing || {};
+        container.insertAdjacentHTML('beforeend', `
+            <div class="p-4 bg-gray-50 border border-gray-100 rounded-2xl relative field-row">
+                <button type="button" onclick="this.closest('.field-row').remove()" class="absolute top-2 right-2 text-gray-300 hover:text-red-500 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <div>
+                        <label class="block text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">Key (Internal)</label>
+                        <input type="text" name="field_keys[]" placeholder="DB_HOST" required value="${f.key || ''}" class="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-mono uppercase focus:ring-0 focus:border-black transition-all">
+                    </div>
+                    <div>
+                        <label class="block text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">Label (Display)</label>
+                        <input type="text" name="field_labels[]" placeholder="Database Host" required value="${f.label || ''}" class="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs focus:ring-0 focus:border-black transition-all">
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">Type</label>
+                        <select name="field_types[]" class="w-full px-2 py-1.5 bg-white border border-gray-200 rounded-lg text-xs appearance-none cursor-pointer focus:ring-0 focus:border-black transition-all">
+                            <option value="string"  ${(f.type||'string')==='string'  ?'selected':''}>String</option>
+                            <option value="integer" ${(f.type||'')==='integer'?'selected':''}>Integer</option>
+                            <option value="boolean" ${(f.type||'')==='boolean'?'selected':''}>Boolean</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">Default Value</label>
+                        <input type="text" name="field_defaults[]" placeholder="Optional" value="${f.default_value || ''}" class="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs focus:ring-0 focus:border-black transition-all">
+                    </div>
+                    <div class="flex items-center pt-5">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input type="checkbox" name="field_sensitives_temp" onchange="updateSensitiveHidden(this)" ${f.sensitive?'checked':''} class="w-4 h-4 border-2 border-gray-200 rounded-lg checked:bg-indigo-600 checked:border-indigo-600 transition-all cursor-pointer">
+                            <input type="hidden" name="field_sensitives[]" value="${f.sensitive?'on':'off'}">
+                            <span class="text-[10px] font-bold text-gray-600 uppercase">Secret</span>
+                        </label>
+                    </div>
+                </div>
+            </div>`);
+    }
+
+    function updateSensitiveHidden(checkbox) {
+        checkbox.nextElementSibling.value = checkbox.checked ? 'on' : 'off';
+    }
+</script>
+
+<style>
+.custom-scrollbar::-webkit-scrollbar { width: 4px; }
+.custom-scrollbar::-webkit-scrollbar-track { background: #f9fafb; border-radius: 4px; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 4px; }
+.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #d1d5db; }
+</style>
+</div>
+{% endblock %}

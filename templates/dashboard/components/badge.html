@@ -1,0 +1,17 @@
+{% if status == 'active' or status == 'production' %}
+    <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest bg-emerald-50 text-emerald-600 border border-emerald-100">
+{% elif status == 'inactive' or status == 'deprecated' or status == 'development' %}
+    <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest bg-gray-50 text-gray-400 border border-gray-100">
+{% elif status == 'staging' or status == 'beta' or status == 'paid' %}
+    <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest bg-amber-50 text-amber-600 border border-amber-100">
+{% elif status == 'free' or status == 'string' %}
+    <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest bg-slate-50 text-slate-500 border border-slate-100">
+{% elif status == 'integer' %}
+    <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest bg-purple-50 text-purple-600 border border-purple-100">
+{% elif status == 'boolean' %}
+    <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest bg-blue-50 text-blue-600 border border-blue-100">
+{% else %}
+    <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest bg-gray-50 text-gray-500 border border-gray-100">
+{% endif %}
+    {{ status }}
+</span>

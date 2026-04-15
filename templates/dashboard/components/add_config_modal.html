@@ -1,0 +1,252 @@
+<div id="addConfigModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    <div class="flex min-h-screen items-center justify-center p-4 text-center sm:p-0">
+        <div class="fixed inset-0 bg-gray-900/60 transition-opacity backdrop-blur-sm" onclick="toggleAddConfigModal()"></div>
+
+        <div class="relative w-full max-w-lg transform rounded-2xl bg-white shadow-2xl transition-all border border-gray-100 p-0 text-left">
+            <!-- Header -->
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h3 class="text-base font-bold text-gray-900">Add Configuration</h3>
+                <button onclick="toggleAddConfigModal()" type="button" class="text-gray-400 hover:text-gray-900 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <!-- Mode Tabs Header -->
+            <div class="px-6 pt-4 flex items-center gap-4 border-b border-gray-100">
+                <button type="button" id="tabModeSingle" onclick="switchConfigAddMode('single')" class="pb-3 text-xs font-bold text-gray-900 border-b-2 border-gray-900 transition-colors">Single Config</button>
+                <button type="button" id="tabModeTemplate" onclick="switchConfigAddMode('template')" class="pb-3 text-xs font-bold text-gray-400 border-b-2 border-transparent hover:text-gray-700 transition-colors">From Template</button>
+            </div>
+
+            <form id="addConfigForm" action="{% url 'add_config' %}" method="POST" class="p-6">
+                {% csrf_token %}
+                <input type="hidden" name="version_id" value="{{ version.id }}">
+                <input type="hidden" name="is_bulk" id="isBulkInput" value="false">
+
+                <!-- Single Config Mode -->
+                <div id="modeSingleContainer">
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Group (Optional)</label>
+                            <input type="text" name="group_name" id="singleGroupInput" list="groupList" placeholder="e.g. DATABASE"
+                                oninput="this.value = this.value.toUpperCase().replace(/\s+/g, '_')"
+                                class="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all font-mono uppercase">
+                            <datalist id="groupList">
+                                {% for group in existing_groups %}
+                                <option value="{{ group }}">
+                                {% endfor %}
+                            </datalist>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Config Key *</label>
+                            <input type="text" name="key" id="singleKeyInput" required placeholder="e.g. MAX_RETRY_COUNT"
+                                oninput="this.value = this.value.toUpperCase().replace(/\s+/g, '_')"
+                                class="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all font-mono uppercase">
+                            
+                            <!-- Quick Suggestions -->
+                            <div class="flex flex-wrap gap-1.5 mt-2">
+                                <button type="button" onclick="fillSingleConfig('DATABASE', 'DB_HOST')" class="px-2 py-0.5 bg-gray-100 hover:bg-gray-200 text-[8px] font-bold text-gray-500 rounded uppercase tracking-tighter transition-all border border-gray-200">DB_HOST</button>
+                                <button type="button" onclick="fillSingleConfig('ENV', 'DEBUG')" class="px-2 py-0.5 bg-gray-100 hover:bg-gray-200 text-[8px] font-bold text-gray-500 rounded uppercase tracking-tighter transition-all border border-gray-200">DEBUG</button>
+                                <button type="button" onclick="fillSingleConfig('AUTH', 'SECRET_KEY')" class="px-2 py-0.5 bg-gray-100 hover:bg-gray-200 text-[8px] font-bold text-gray-500 rounded uppercase tracking-tighter transition-all border border-gray-200">SECRET_KEY</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Value *</label>
+                        <textarea name="value" id="singleValueInput" required placeholder="Enter configuration value" rows="3"
+                            class="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all font-mono"></textarea>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Value Type</label>
+                        <select name="type" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all appearance-none cursor-pointer">
+                            <option value="string">String</option>
+                            <option value="integer">Integer</option>
+                            <option value="boolean">Boolean</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Description</label>
+                        <input type="text" name="description" placeholder="What is this setting for?"
+                            class="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all">
+                    </div>
+                    
+                    <div class="mb-6 bg-gray-50 p-4 rounded-xl border border-gray-100">
+                        <label class="flex items-center gap-3 cursor-pointer group">
+                            <div class="relative flex items-center">
+                                <input type="checkbox" name="is_sensitive" class="peer appearance-none w-5 h-5 border-2 border-gray-200 rounded-lg checked:bg-indigo-600 checked:border-indigo-600 transition-all cursor-pointer">
+                                <svg class="absolute w-3.5 h-3.5 text-white opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none left-[3px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                            </div>
+                            <div class="flex flex-col">
+                                <span class="text-xs font-bold text-gray-700 group-hover:text-indigo-600 transition-colors">Sensitive Value</span>
+                                <span class="text-[10px] text-gray-400 leading-tight">Apply password masking and lock visibility in the UI.</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Template Config Mode -->
+                <div id="modeTemplateContainer" class="hidden">
+                    <div class="mb-4">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest">Select a Template</label>
+                            <a href="{% url 'manage_templates' %}" class="text-[10px] font-bold text-indigo-600 hover:text-indigo-700 transition-colors uppercase tracking-widest">Manage Templates</a>
+                        </div>
+                        <select id="configTemplateSelector" onchange="loadTemplateFields()" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-black transition-all appearance-none cursor-pointer">
+                            <option value="">— Select preset —</option>
+                            {% for template in config_templates %}
+                            <option value="{{ template.id }}">{{ template.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">Group Name</label>
+                        <input type="text" name="bulk_group_name" id="bulkGroupNameInput" placeholder="Auto-filled by template" 
+                            class="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-0 transition-all font-mono uppercase text-gray-600" readonly>
+                    </div>
+
+                    <div id="templateFieldsWrapper" class="space-y-3 mb-6 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
+                        <!-- Dynamic Fields Injected Here -->
+                        <div class="text-center py-6 text-xs text-gray-400 font-medium">Please select a template to view fields.</div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-2 mt-4 border-t border-gray-50">
+                    <button type="button" onclick="toggleAddConfigModal()" 
+                        class="px-6 py-2 border border-gray-200 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-50 transition-all">
+                        Cancel
+                    </button>
+                    <button type="submit" id="saveConfigBtn"
+                        class="px-6 py-2 bg-gray-900 text-white rounded-xl text-xs font-bold shadow-lg hover:bg-black transition-all">
+                        Save Configuration
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Dynamically load templates from Django context
+    const CONFIG_TEMPLATES = {{ config_templates_json|safe }};
+
+    function toggleAddConfigModal() {
+        const modal = document.getElementById('addConfigModal');
+        modal.classList.toggle('hidden');
+        if (!modal.classList.contains('hidden')) {
+            document.body.style.overflow = 'hidden';
+            switchConfigAddMode('single'); // default to single mode on open
+        } else {
+            document.body.style.overflow = 'auto';
+        }
+    }
+
+    function switchConfigAddMode(mode) {
+        const isBulkInput = document.getElementById('isBulkInput');
+        const singleContainer = document.getElementById('modeSingleContainer');
+        const templateContainer = document.getElementById('modeTemplateContainer');
+        const btnSingle = document.getElementById('tabModeSingle');
+        const btnTemplate = document.getElementById('tabModeTemplate');
+        const submitBtn = document.getElementById('saveConfigBtn');
+
+        const singleKey = document.getElementById('singleKeyInput');
+        const singleValue = document.getElementById('singleValueInput');
+
+        if (mode === 'template') {
+            isBulkInput.value = 'true';
+            singleContainer.classList.add('hidden');
+            templateContainer.classList.remove('hidden');
+            
+            btnTemplate.classList.remove('text-gray-400', 'border-transparent');
+            btnTemplate.classList.add('text-gray-900', 'border-gray-900');
+            btnSingle.classList.add('text-gray-400', 'border-transparent');
+            btnSingle.classList.remove('text-gray-900', 'border-gray-900');
+
+            singleKey.removeAttribute('required');
+            singleValue.removeAttribute('required');
+            submitBtn.textContent = 'Add All Configurations';
+            
+            // Re-trigger visual layout for template mode if already selected
+            loadTemplateFields();
+        } else {
+            isBulkInput.value = 'false';
+            templateContainer.classList.add('hidden');
+            singleContainer.classList.remove('hidden');
+            
+            btnSingle.classList.remove('text-gray-400', 'border-transparent');
+            btnSingle.classList.add('text-gray-900', 'border-gray-900');
+            btnTemplate.classList.add('text-gray-400', 'border-transparent');
+            btnTemplate.classList.remove('text-gray-900', 'border-gray-900');
+            
+            singleKey.setAttribute('required', 'required');
+            singleValue.setAttribute('required', 'required');
+            submitBtn.textContent = 'Save Configuration';
+        }
+    }
+
+    function loadTemplateFields() {
+        const selector = document.getElementById('configTemplateSelector');
+        const templateId = selector.value;
+        const wrapper = document.getElementById('templateFieldsWrapper');
+        const groupInput = document.getElementById('bulkGroupNameInput');
+
+        wrapper.innerHTML = ''; // clear
+
+        if (!templateId || !CONFIG_TEMPLATES[templateId]) {
+            groupInput.value = '';
+            wrapper.innerHTML = '<div class="text-center py-6 text-xs text-gray-400 font-medium">Please select a template to view fields.</div>';
+            return;
+        }
+
+        const template = CONFIG_TEMPLATES[templateId];
+        groupInput.value = template.group;
+
+        template.fields.forEach((field, index) => {
+            const defaultValue = field.default_value !== undefined ? field.default_value : (field.value !== undefined ? field.value : '');
+            const fieldHtml = `
+                <div class="p-3 bg-gray-50 border border-gray-100 rounded-xl relative">
+                    <input type="hidden" name="keys[]" value="${field.key}">
+                    <input type="hidden" name="types[]" value="${field.type}">
+                    <input type="hidden" name="is_sensitive[]" value="${field.sensitive ? 'on' : 'off'}">
+                    
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[10px] font-black text-gray-900 uppercase tracking-widest">${field.label || field.key}</span>
+                        ${field.sensitive ? '<span class="text-[9px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider">Secret</span>' : ''}
+                    </div>
+                    
+                    <input type="${field.sensitive ? 'password' : 'text'}" 
+                           name="values[]" 
+                           value="${defaultValue}"
+                           placeholder="${field.placeholder || ''}"
+                           class="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-sm focus:ring-0 focus:border-black transition-all font-mono">
+                </div>
+            `;
+            wrapper.insertAdjacentHTML('beforeend', fieldHtml);
+        });
+    }
+
+    function fillSingleConfig(group, key) {
+        document.getElementById('singleGroupInput').value = group;
+        document.getElementById('singleKeyInput').value = key;
+    }
+</script>
+
+<style>
+/* Add a custom scrollbar for the template wrapper so it looks neat */
+.custom-scrollbar::-webkit-scrollbar {
+    width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: #f9fafb; 
+    border-radius: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: #e5e7eb; 
+    border-radius: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #d1d5db; 
+}
+</style>
