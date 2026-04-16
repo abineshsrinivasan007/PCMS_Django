@@ -21,20 +21,30 @@
 
     <!-- Filter Bar -->
     <div class="flex items-center gap-4 mb-6">
-        <div class="relative w-80">
+        <div class="relative w-64">
             <div class="absolute inset-y-0 left-4 flex items-center pointer-events-none text-gray-300">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
             </div>
-            <input placeholder="Search logs..." class="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all shadow-sm">
+            <input id="logSearch" placeholder="Search details..." class="w-full pl-11 pr-4 py-3 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all shadow-sm">
         </div>
-        <select class="pl-4 pr-10 py-3 bg-white border border-gray-200 rounded-xl text-sm appearance-none cursor-pointer shadow-sm font-medium text-gray-600 focus:outline-none">
-            <option value="all">All actions</option>
-            <option value="created">Created</option>
-            <option value="updated">Updated</option>
-            <option value="deleted">Deleted</option>
-            <option value="fetched">Fetched</option>
+
+        <!-- Project Filter -->
+        <select id="projectFilter" onchange="applyFilters()" class="pl-4 pr-10 py-3 bg-white border border-gray-200 rounded-xl text-sm appearance-none cursor-pointer shadow-sm font-medium text-indigo-600 focus:outline-none min-w-[180px]">
+            <option value="">📁 All Projects</option>
+            {% for p in projects %}
+            <option value="{{ p.id }}" {% if selected_project_id == p.id|stringformat:"i" %}selected{% endif %}>{{ p.name }}</option>
+            {% endfor %}
         </select>
-        <div class="ml-auto text-[10px] font-black text-gray-400 uppercase tracking-widest">{{ audit_logs.count }} entries</div>
+
+        <!-- Action Filter -->
+        <select id="actionFilter" onchange="applyFilters()" class="pl-4 pr-10 py-3 bg-white border border-gray-200 rounded-xl text-sm appearance-none cursor-pointer shadow-sm font-medium text-slate-600 focus:outline-none min-w-[150px]">
+            <option value="all" {% if selected_action == 'all' %}selected{% endif %}>⚡ All Actions</option>
+            <option value="created" {% if selected_action == 'created' %}selected{% endif %}>Created</option>
+            <option value="updated" {% if selected_action == 'updated' %}selected{% endif %}>Updated</option>
+            <option value="deleted" {% if selected_action == 'deleted' %}selected{% endif %}>Deleted</option>
+            <option value="fetched" {% if selected_action == 'fetched' %}selected{% endif %}>Fetched</option>
+            <option value="api_hit" {% if selected_action == 'api_hit' %}selected{% endif %}>API Hits</option>
+        </select>
     </div>
 
     <!-- Table -->
@@ -46,7 +56,21 @@
                     <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-6 py-4">Entity</th>
                     <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-6 py-4">Detail</th>
                     <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-6 py-4">Changed by</th>
-                    <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-6 py-4">Timestamp</th>
+                    <th class="text-left py-4 px-6">
+                        <div class="flex items-center justify-between group">
+                            <span class="text-[9px] font-black text-gray-400 uppercase tracking-[0.15em]">Timestamp</span>
+                            
+                            <!-- Sorting Toggle -->
+                            <div class="flex flex-col -space-y-1">
+                                <button onclick="applySort('desc')" class="hover:text-indigo-600 transition-colors {% if selected_order == 'desc' %}text-indigo-600{% else %}text-gray-300{% endif %}" title="Newest First">
+                                    <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M14.707 12.707a1 1 0 01-1.414 0L10 9.414l-3.293 3.293a1 1 0 01-1.414-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 010 1.414z" clip-rule="evenodd" /></svg>
+                                </button>
+                                <button onclick="applySort('asc')" class="hover:text-indigo-600 transition-colors {% if selected_order == 'asc' %}text-indigo-600{% else %}text-gray-300{% endif %}" title="Oldest First">
+                                    <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-50">
@@ -79,6 +103,61 @@
             </tbody>
         </table>
     </div>
+
+    <script>
+        function applyFilters() {
+            const projectId = document.getElementById('projectFilter').value;
+            const action = document.getElementById('actionFilter').value;
+            const urlParams = new URLSearchParams(window.location.search);
+            const dateRange = urlParams.get('date_range') || 'all';
+
+            let url = window.location.pathname + '?';
+            if (projectId) url += 'project=' + projectId + '&';
+            if (action && action !== 'all') url += 'action=' + action + '&';
+            if (dateRange && dateRange !== 'all') url += 'date_range=' + dateRange;
+            window.location.href = url;
+        }
+
+        function toggleTimeFilter(e) {
+            e.stopPropagation();
+            document.getElementById('timeFilterMenu').classList.toggle('hidden');
+        }
+
+        function applyTimeFilter(range) {
+            const urlParams = new URLSearchParams(window.location.search);
+            urlParams.set('date_range', range);
+            // Re-use current values
+            const proj = document.getElementById('projectFilter').value;
+            const act = document.getElementById('actionFilter').value;
+            const ord = urlParams.get('order') || 'desc';
+            if (proj) urlParams.set('project', proj);
+            if (act && act !== 'all') urlParams.set('action', act);
+            if (ord) urlParams.set('order', ord);
+            
+            window.location.search = urlParams.toString();
+        }
+
+        function applySort(order) {
+            const urlParams = new URLSearchParams(window.location.search);
+            urlParams.set('order', order);
+            window.location.search = urlParams.toString();
+        }
+
+        // Close menu on click outside
+        window.addEventListener('click', () => {
+            const menu = document.getElementById('timeFilterMenu');
+            if (menu) menu.classList.add('hidden');
+        });
+
+        document.getElementById('logSearch').addEventListener('keyup', function (e) {
+            const term = e.target.value.toLowerCase();
+            const rows = document.querySelectorAll('tbody tr');
+            rows.forEach(row => {
+                const text = row.innerText.toLowerCase();
+                row.style.display = text.includes(term) ? '' : 'none';
+            });
+        });
+    </script>
 
 </div>
 {% endblock %}

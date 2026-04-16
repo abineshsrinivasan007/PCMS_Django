@@ -23,7 +23,7 @@
                 </svg>
                 Export Audit
             </a>
-            <a href="{% url 'project_activity' project.slug %}"
+            <a href="{% url 'audit_logs' %}?project={{ project.id }}"
                 class="px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-lg text-xs font-black uppercase tracking-widest hover:bg-gray-50 transition-all shadow-sm flex items-center gap-2">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"

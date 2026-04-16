@@ -340,3 +340,21 @@ class SiteCredential(models.Model):
 
     def __str__(self):
         return f"{self.service_name} - {self.name}"
+
+
+class ProjectUsage(models.Model):
+    """
+    High-performance Atomic Counter model for Production Level API stats.
+    Tracks total consumption per project/service without scanning AuditLogs.
+    """
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='usage_stats')
+    service = models.CharField(max_length=100) # e.g. OpenAI, Mistral
+    total_hits = models.BigIntegerField(default=0)
+    last_hit_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('project', 'service')
+        verbose_name_plural = "Project Usage Stats"
+
+    def __str__(self):
+        return f"{self.project.name} - {self.service}: {self.total_hits} hits"

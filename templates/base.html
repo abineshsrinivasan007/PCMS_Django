@@ -247,15 +247,7 @@
                     </svg>
                     API Hit Counts
                 </a>
-                <a href="{% url 'analytics' %}"
-                    class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all mb-0.5 {% if 'analytics' in request.resolver_match.url_name %}bg-white/10 text-white font-medium shadow-[0_0_15px_rgba(255,255,255,0.05)]{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">
-                    <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z">
-                        </path>
-                    </svg>
-                    Analytics
-                </a>
+
                 <a href="{% url 'audit_logs' %}"
                     class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all mb-0.5 {% if 'audit_logs' in request.resolver_match.url_name %}bg-white/10 text-white font-medium shadow-[0_0_15px_rgba(255,255,255,0.05)]{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">
                     <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">

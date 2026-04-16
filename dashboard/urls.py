@@ -42,6 +42,7 @@ urlpatterns = [
     path('clients/<int:pk>/', views.ClientDetailView.as_view(), name='client_detail'),
     path('api-keys/', views.ApiKeysListView.as_view(), name='api_keys'),
     path('hit-count/', views.HitCountView.as_view(), name='hit_count'),
+    path('hit-count/reset/', views.reset_hit_counts, name='reset_hit_counts'),
     path('analytics/', views.AnalyticsView.as_view(), name='analytics'),
     path('audit-logs/', views.AuditLogsListView.as_view(), name='audit_logs'),
     path('team/', views.TeamListView.as_view(), name='team'),

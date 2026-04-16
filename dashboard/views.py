@@ -94,28 +94,28 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         context['active_projects'] = projects.filter(status='active').count()
         context['recent_activity'] = AuditLog.objects.all().order_by('-timestamp')[:5]
 
-        # ── Per-project activity count (all audit events mentioning the project) ──
+        # ── Per-project activity count (Using High-Performance Counters) ──
+        from .models import ProjectUsage
         per_project_hits = []
         for p in projects:
-            hits = AuditLog.objects.filter(
-                detail__icontains=p.name
-            ).count()
-            per_project_hits.append({'project': p, 'hits': hits})
+            # Sum total hits from atomic counters for this project
+            usage_hits = p.usage_stats.aggregate(total=Sum('total_hits'))['total'] or 0
+            per_project_hits.append({'project': p, 'hits': usage_hits})
 
         # Sort descending and compute percentage bar widths
         per_project_hits.sort(key=lambda x: x['hits'], reverse=True)
         max_hits = per_project_hits[0]['hits'] if per_project_hits else 1
-        if max_hits == 0:
-            max_hits = 1  # avoid division by zero
+        if max_hits == 0: max_hits = 1
+        
         for entry in per_project_hits:
             entry['pct'] = round((entry['hits'] / max_hits) * 100)
         context['per_project_hits'] = per_project_hits
 
-        # Total activity = all audit log entries
-        total_activity = AuditLog.objects.count()
-        context['total_hits'] = f"{total_activity:,}"
-        context['total_hits_raw'] = total_activity
-        context['weekly_requests'] = f"{total_activity:,}"
+        # Total Workspace hits summed from atomic counters
+        workspace_total = ProjectUsage.objects.aggregate(total=Sum('total_hits'))['total'] or 0
+        context['total_hits'] = f"{workspace_total:,}"
+        context['total_hits_raw'] = workspace_total
+        context['weekly_requests'] = f"{workspace_total:,}"
 
         return context
 
@@ -361,34 +361,55 @@ class HitCountView(LoginRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        from django.db import models
-        projects = Project.objects.all().order_by('name')
+        from .models import ProjectUsage
+        projects = Project.objects.all().prefetch_related('api_keys').order_by('name')
         
         project_hits = []
         for p in projects:
-            # Check if this project uses any API keys (across its versions, but usually we check primary)
-            api_keys = ApiKey.objects.filter(version__project=p, status='active')
-            if not api_keys.exists():
-                continue # "if not means not use that"
+            usage_records = p.usage_stats.all()
+            if not usage_records:
+                continue
 
-            # Get the unique service names they use (e.g., "Mistral AI", "OpenAI")
-            services_used = list(api_keys.values_list('service', flat=True).distinct())
-
-            hits = AuditLog.objects.filter(
-                action='api_hit',
-                entity='ApiKey'
-            ).filter(models.Q(project=p) | models.Q(detail__icontains=p.name)).count()
+            total_project_hits = sum(r.total_hits for r in usage_records)
+            services_used = [r.service for r in usage_records]
+            
+            # Find the "Limit" from the linked API keys
+            # We look for any numeric limit. If all are 'Unlimited', then project is unlimited.
+            limit_val = None
+            for key in p.api_keys.all():
+                if key.limit and key.limit.lower() != 'unlimited':
+                    try:
+                        # Extract first number from the string
+                        import re
+                        match = re.search(r'\d+', key.limit)
+                        if match:
+                            limit_val = int(match.group())
+                            break # Use the first defined limit
+                    except:
+                        pass
             
             project_hits.append({
                 'project': p,
                 'services': services_used,
-                'hits': hits,
+                'hits': total_project_hits,
+                'limit': limit_val, # None means Unlimited
             })
             
         project_hits.sort(key=lambda x: x['hits'], reverse=True)
         context['project_hits'] = project_hits
         context['total_hits'] = sum(x['hits'] for x in project_hits)
         return context
+
+@login_required
+def reset_hit_counts(request):
+    from .models import ProjectUsage, AuditLog
+    ProjectUsage.objects.all().delete()
+    # Also clear the specific api_hit logs so the trail is truly reset
+    AuditLog.objects.filter(action='api_hit').delete()
+    
+    from django.contrib import messages
+    messages.success(request, "Global API hit statistics have been reset successfully.")
+    return redirect('hit_count')
 
 class AnalyticsView(LoginRequiredMixin, TemplateView):
     template_name = 'dashboard/analytics.html'
@@ -422,7 +443,49 @@ class AuditLogsListView(LoginRequiredMixin, ListView):
     model = AuditLog
     template_name = 'dashboard/audit_logs.html'
     context_object_name = 'audit_logs'
-    ordering = ['-timestamp']
+    paginate_by = 30
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        project_id = self.request.GET.get('project')
+        action = self.request.GET.get('action')
+        date_filter = self.request.GET.get('date_range')
+        
+        if project_id:
+            queryset = queryset.filter(project_id=project_id)
+        if action and action != 'all':
+            queryset = queryset.filter(action=action)
+        
+        # Temporal filtering
+        from django.utils import timezone
+        from datetime import timedelta
+        now = timezone.now()
+        
+        if date_filter == 'today':
+            queryset = queryset.filter(timestamp__date=now.date())
+        elif date_filter == 'yesterday':
+            yesterday = now - timedelta(days=1)
+            queryset = queryset.filter(timestamp__date=yesterday.date())
+        elif date_filter == 'last7':
+            queryset = queryset.filter(timestamp__gte=now - timedelta(days=7))
+        elif date_filter == 'last30':
+            queryset = queryset.filter(timestamp__gte=now - timedelta(days=30))
+            
+        # Sorting
+        order = self.request.GET.get('order', 'desc')
+        if order == 'asc':
+            return queryset.order_by('timestamp')
+        else:
+            return queryset.order_by('-timestamp')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['projects'] = Project.objects.all().order_by('name')
+        context['selected_project_id'] = self.request.GET.get('project')
+        context['selected_action'] = self.request.GET.get('action', 'all')
+        context['selected_date_range'] = self.request.GET.get('date_range', 'all')
+        context['selected_order'] = self.request.GET.get('order', 'desc')
+        return context
 
 class TeamListView(LoginRequiredMixin, TemplateView):
     template_name = 'dashboard/team.html'
@@ -430,9 +493,9 @@ class TeamListView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['team_members'] = [
-            { 'id': 1, 'name': 'Sarah K.', 'email': 'sarah@company.com', 'role': 'Super Admin', 'status': 'active', 'initials': 'SK' },
-            { 'id': 2, 'name': 'John M.', 'email': 'john@company.com', 'role': 'Project Manager', 'status': 'active', 'initials': 'JM' },
-            { 'id': 3, 'name': 'Priya R.', 'email': 'priya@company.com', 'role': 'Read Only', 'status': 'active', 'initials': 'PR' },
+            { 'id': 1, 'name': 'abc.', 'email': 'abc@company.com', 'role': 'Super Admin', 'status': 'active', 'initials': 'SK' },
+            { 'id': 2, 'name': 'J M.', 'email': 'ab@company.com', 'role': 'Project Manager', 'status': 'active', 'initials': 'JM' },
+            { 'id': 3, 'name': 'P R.', 'email': 'pr@company.com', 'role': 'Read Only', 'status': 'active', 'initials': 'PR' },
         ]
         return context
 
@@ -1193,9 +1256,12 @@ def log_api_key_usage(request):
     Headers: Authorization: Bearer <ProjectToken>
     Body: {"service": "OpenAI", "hits": 1}
     """
-    token = request.headers.get('Authorization', '').replace('Bearer ', '').strip()
+    token = request.headers.get('X-Project-Token') or \
+            request.GET.get('token') or \
+            request.headers.get('Authorization', '').replace('Bearer ', '').strip()
+            
     if not token:
-        return JsonResponse({'error': 'Unauthorized'}, status=401)
+        return JsonResponse({'error': 'Unauthorized. X-Project-Token or Bearer Token required.'}, status=401)
 
     project = Project.objects.filter(api_token=token).first()
     if not project:
@@ -1209,15 +1275,25 @@ def log_api_key_usage(request):
     except (ValueError, TypeError, json.JSONDecodeError):
         return JsonResponse({'error': 'Invalid payload.'}, status=400)
 
-    for _ in range(hits):
-        AuditLog.objects.create(
-            action="api_hit",
-            entity="ApiKey",
-            detail=f"API hit logged for {service} via project: {project.name}",
-            user="SYSTEM_API",
-            severity="info",
-            project=project
-        )
+    from django.db.models import F
+    from .models import ProjectUsage
+    
+    # 1. Atomic Update (High-Performance Counter)
+    usage, created = ProjectUsage.objects.get_or_create(
+        project=project,
+        service=service
+    )
+    ProjectUsage.objects.filter(pk=usage.pk).update(total_hits=F('total_hits') + hits)
+
+    # 2. Maintain a single high-level AuditLog for traceability (optional but good)
+    AuditLog.objects.create(
+        action="api_hit",
+        entity="ApiKey",
+        detail=f"Logged {hits} hit(s) for {service} via project: {project.name}",
+        user="SYSTEM_API",
+        severity="info",
+        project=project
+    )
 
     return JsonResponse({'status': 'success', 'logged_hits': hits})
 

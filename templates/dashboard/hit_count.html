@@ -3,91 +3,128 @@
 {% block title %}API Hit Counts | ConfigHub{% endblock %}
 
 {% block content %}
-<div class="px-6 py-5">
-    <div class="mb-8 flex items-start justify-between">
-        <div>
-            <h1 class="text-2xl font-black text-gray-900 tracking-tight">API Hit Counts</h1>
-            <p class="text-[11px] text-gray-500 font-medium mt-1 uppercase tracking-widest">
-                Real-time API usage and requests per project
-            </p>
+<div class="px-6 py-5 bg-[#f8fafc] min-h-screen">
+    
+    <!-- Page Header & Key Metrics -->
+    <div class="mb-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center shadow-md">
+                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+            </div>
+            <div>
+                <h1 class="text-xl font-black text-slate-800 tracking-tight leading-none">API Hit Counts</h1>
+                <p class="text-[9px] text-slate-400 font-bold uppercase tracking-widest mt-1">Real-time Telemetry</p>
+            </div>
         </div>
-        <div class="bg-indigo-50 border border-indigo-100 px-4 py-2 rounded-xl text-right">
-            <div class="text-xs font-bold text-indigo-400 uppercase tracking-widest">TOTAL WORKSPACE HITS</div>
-            <div class="text-2xl font-black text-indigo-600 leading-none mt-1">{{ total_hits }}</div>
+
+        <div class="flex items-center gap-3">
+            <button onclick="confirmResetStats()" class="group px-3 py-2 bg-white border border-slate-200 text-slate-400 rounded-xl text-[9px] font-black uppercase tracking-widest hover:border-red-100 hover:text-red-500 transition-all shadow-sm flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                Reset
+            </button>
+
+            <div class="bg-white border border-slate-200 px-4 py-2 rounded-xl shadow-sm min-w-[150px] flex items-center justify-between">
+                <div>
+                    <div class="text-[8px] font-black text-slate-400 uppercase tracking-tighter">Workspace Hits</div>
+                    <div class="text-xl font-black text-indigo-600 tracking-tighter tabular-nums leading-none mt-1">{{ total_hits }}</div>
+                </div>
+                <div class="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center">
+                    <svg class="w-4 h-4 text-indigo-400" fill="currentColor" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                </div>
+            </div>
         </div>
     </div>
 
-    <!-- Usage List -->
-    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
-        <div class="px-6 py-4 border-b border-gray-50 bg-gray-50/50 flex items-center justify-between">
-            <h2 class="text-[10px] font-black text-gray-900 uppercase tracking-[0.2em] flex items-center gap-2">
-                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-                Third-Party API Usage By Project
+    <script>
+        function confirmResetStats() {
+            if (confirm("Are you absolutely sure you want to clear ALL API hit history?")) {
+                window.location.href = "{% url 'reset_hit_counts' %}";
+            }
+        }
+    </script>
+
+    <!-- Usage Leaderboard -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div class="px-6 py-3 border-b border-slate-50 flex items-center justify-between bg-slate-50/20">
+            <h2 class="text-[9px] font-black text-slate-900 uppercase tracking-[0.2em] flex items-center gap-2">
+                <span class="w-1 h-4 bg-indigo-500 rounded-full"></span>
+                Active Workloads
             </h2>
         </div>
 
         <table class="w-full text-left">
             <thead>
-                <tr class="text-[10px] font-black text-gray-400 uppercase tracking-widest border-b border-gray-50 bg-white">
-                    <th class="px-6 py-3 font-medium w-16">Rank</th>
-                    <th class="px-6 py-3 font-medium">Project</th>
-                    <th class="px-6 py-3 font-medium">Third-Party APIs Tracked</th>
-                    <th class="px-6 py-3 text-right font-medium">Appx Hits</th>
-                    <th class="px-6 py-3 font-medium w-1/3">Traffic Share</th>
+                <tr class="text-[8px] font-black text-slate-400 uppercase tracking-widest bg-white border-b border-slate-50">
+                    <th class="px-6 py-2.5 w-16">Rank</th>
+                    <th class="px-6 py-2.5">Project</th>
+                    <th class="px-6 py-2.5">Services</th>
+                    <th class="px-6 py-2.5 text-right">Hits</th>
+                    <th class="px-6 py-2.5 w-1/4">Dynamics</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-gray-50 bg-white">
+            <tbody class="divide-y divide-slate-50">
                 {% for item in project_hits %}
-                <tr class="hover:bg-gray-50/30 transition-all">
-                    <td class="px-6 py-4">
-                        <div class="w-6 h-6 flex items-center justify-center rounded-md text-[10px] font-black border {% if forloop.counter == 1 %}bg-indigo-600 border-indigo-600 text-white{% elif forloop.counter == 2 %}bg-gray-800 border-gray-800 text-white{% elif forloop.counter == 3 %}bg-gray-500 border-gray-500 text-white{% else %}bg-gray-50 border-gray-200 text-gray-500{% endif %}">
+                <tr class="group hover:bg-slate-50/30 transition-all">
+                    <td class="px-6 py-3">
+                        <div class="w-6 h-6 flex items-center justify-center rounded-lg text-[9px] font-black {% if forloop.counter == 1 %}bg-indigo-600 text-white shadow-sm{% elif forloop.counter == 2 %}bg-slate-800 text-white{% else %}bg-slate-100 text-slate-400{% endif %}">
                             {{ forloop.counter }}
                         </div>
                     </td>
-                    <td class="px-6 py-4">
-                        <a href="{% url 'project_detail' item.project.slug %}" class="text-sm font-bold text-gray-900 hover:text-indigo-600 transition-colors">
+                    <td class="px-6 py-3">
+                        <a href="{% url 'project_detail' item.project.slug %}" class="text-sm font-black text-slate-900 group-hover:text-indigo-600 transition-colors">
                             {{ item.project.name }}
                         </a>
-                        <div class="text-[10px] text-gray-400 uppercase tracking-widest font-bold mt-0.5">{{ item.project.slug }}</div>
+                        <div class="flex items-center gap-1.5 mt-0.5">
+                            <span class="text-[8px] font-bold text-slate-400 uppercase tracking-tighter">{{ item.project.slug }}</span>
+                            <span class="w-2 h-[1px] bg-slate-200"></span>
+                            <span class="text-[8px] font-bold text-slate-400 uppercase">PROD</span>
+                        </div>
                     </td>
-                    <td class="px-6 py-4">
-                        <div class="flex flex-wrap gap-2">
+                    <td class="px-6 py-3">
+                        <div class="flex flex-wrap gap-1.5">
                             {% for service in item.services %}
-                            <span class="inline-flex items-center gap-1.5 px-2 py-1 bg-amber-50 border border-amber-100 rounded text-[10px] font-bold uppercase tracking-widest text-amber-700">
-                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                            <span class="px-2 py-1 bg-white border border-slate-100 rounded-md text-[8px] font-black uppercase tracking-widest text-slate-500 shadow-sm flex items-center gap-1.5">
+                                <span class="w-1 h-1 rounded-full bg-amber-400"></span>
                                 {{ service }}
                             </span>
                             {% endfor %}
                         </div>
                     </td>
-                    <td class="px-6 py-4 text-right">
-                        <div class="text-lg font-black text-gray-900">{{ item.hits }}</div>
-                        <div class="text-[9px] text-gray-400 font-medium uppercase tracking-widest">Pipeline Runs</div>
+                    <td class="px-6 py-3 text-right">
+                        <div class="text-sm font-black text-slate-900 tabular-nums">{{ item.hits }}</div>
+                        <div class="text-[8px] text-slate-400 font-bold uppercase tracking-widest">Hits</div>
                     </td>
-                    <td class="px-6 py-4">
-                        <div class="flex flex-col gap-1.5">
-                            <div class="text-[10px] font-bold text-gray-500 text-right uppercase tracking-widest">
-                                {% if total_hits > 0 %}{% widthratio item.hits total_hits 100 %}%{% else %}0%{% endif %}
-                            </div>
-                            <div class="w-full bg-gray-100 rounded-full h-1.5">
-                                <div class="{% if forloop.counter == 1 %}bg-indigo-500{% elif forloop.counter == 2 %}bg-gray-800{% elif forloop.counter == 3 %}bg-gray-500{% else %}bg-gray-300{% endif %} h-1.5 rounded-full" style="width: {% if total_hits > 0 %}{% widthratio item.hits total_hits 100 %}%{% else %}0%{% endif %}"></div>
-                            </div>
+                    <td class="px-6 py-3">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-[8px] font-black text-slate-400 uppercase tracking-widest">
+                                {% if item.limit %}Quota{% else %}Live Stream{% endif %}
+                            </span>
+                            <span class="text-[9px] font-black {% if item.limit %}text-indigo-600{% else %}text-emerald-500{% endif %}">
+                                {% if item.limit %}{{ item.hits }}/{{ item.limit }}{% else %}UNMETERED{% endif %}
+                            </span>
+                        </div>
+                        <div class="w-full bg-slate-100 rounded-full h-1 relative overflow-hidden">
+                            {% if item.limit %}
+                                <div class="bg-indigo-500 h-full rounded-full transition-all duration-700" style="width: {% widthratio item.hits item.limit 100 %}%;"></div>
+                            {% else %}
+                                <div class="h-full w-full bg-emerald-50/50 relative overflow-hidden">
+                                    <div class="absolute top-0 bottom-0 w-1/2 bg-gradient-to-r from-transparent via-emerald-400 to-transparent animate-sweep opacity-30"></div>
+                                </div>
+                            {% endif %}
                         </div>
                     </td>
                 </tr>
                 {% empty %}
-                <tr>
-                    <td colspan="5" class="px-6 py-12 text-center">
-                        <div class="w-12 h-12 bg-gray-50 rounded-xl flex items-center justify-center mx-auto mb-3">
-                            <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-                        </div>
-                        <div class="text-sm font-bold text-gray-900">No Projects Using API Keys</div>
-                        <div class="text-[11px] text-gray-500 font-medium mt-1 uppercase tracking-widest">Connect third-party API Keys to projects to see tracking here.</div>
-                    </td>
+                <tr class="text-center py-20 px-6">
+                   <td colspan="5" class="py-16 text-slate-300 text-[10px] font-bold uppercase tracking-widest">No Activity Records</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+    <style>
+        @keyframes sweep { 0% { left: -100%; } 100% { left: 100%; } }
+        .animate-sweep { animation: sweep 3s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+    </style>
 </div>
 {% endblock %}
