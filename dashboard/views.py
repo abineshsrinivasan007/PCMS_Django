@@ -167,6 +167,10 @@ class ProjectDetailView(LoginRequiredMixin, DetailView):
         context['linked_api_keys_count'] = context['linked_api_keys'].count()
         context['version_api_keys_count'] = context['version_api_keys'].count()
         
+        # Calculate Resource Density
+        versions_count = context['versions'].count()
+        context['resource_density'] = round(project.api_key_count / versions_count, 1) if versions_count > 0 else 0
+        
         return context
 
 
@@ -236,10 +240,23 @@ class VersionDetailView(LoginRequiredMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context['api_keys'] = self.object.api_keys.all()
-        context['version_api_keys'] = self.object.api_keys.all()
-        context['linked_external_api_keys'] = self.object.project.linked_api_keys()
-        context['linked_external_api_keys_count'] = context['linked_external_api_keys'].count()
+        # Fetch keys owned by this version
+        version_keys = self.object.api_keys.all()
+        # Fetch shared keys linked to the project (excluding those owned by project's versions)
+        external_keys = self.object.project.linked_api_keys()
+        
+        # Merge them using a single query to avoid unique/non-unique combination errors
+        from django.db.models import Q
+        combined_keys = ApiKey.objects.filter(
+            Q(version=self.object) | 
+            (Q(projects=self.object.project) & ~Q(version__project=self.object.project))
+        ).distinct().order_by('service', 'key_name')
+        
+        context['api_keys'] = combined_keys
+        
+        context['version_api_keys'] = version_keys
+        context['linked_external_api_keys'] = external_keys
+        context['linked_external_api_keys_count'] = external_keys.count()
         # Order by group_name so regroup works correctly in template
         context['configs'] = self.object.configs.all().order_by('group_name', 'key')
         context['existing_groups'] = self.object.configs.exclude(group_name__isnull=True).values_list('group_name', flat=True).distinct().order_by('group_name')
@@ -358,8 +375,8 @@ class HitCountView(LoginRequiredMixin, TemplateView):
             services_used = list(api_keys.values_list('service', flat=True).distinct())
 
             hits = AuditLog.objects.filter(
-                action='fetched',
-                entity='API'
+                action='api_hit',
+                entity='ApiKey'
             ).filter(models.Q(project=p) | models.Q(detail__icontains=p.name)).count()
             
             project_hits.append({
@@ -772,16 +789,30 @@ def set_primary_version(request, pk):
 @require_POST
 def edit_api_key(request, pk):
     key = get_object_or_404(ApiKey, pk=pk)
+    
+    # Update fields from POST data
+    key.service = (request.POST.get('provider') or key.service).strip()
     key.key_name = (request.POST.get('name') or key.key_name).strip()
+    
     submitted_value = (request.POST.get('value') or '').strip()
     if submitted_value:
         key.key_value = submitted_value
         key.masked_value = mask_secret(submitted_value)
+        
     key.status = request.POST.get('status', key.status)
     key.environment = request.POST.get('environment', key.environment)
     key.save()
-    messages.success(request, f"API Key '{key.key_name}' updated.")
-    return redirect('version_detail', pk=key.version.id)
+    
+    messages.success(request, f"API Key '{key.key_name}' updated successfully.")
+    
+    # Redirect back to where the user came from (either api_keys or version_detail)
+    referer = request.META.get('HTTP_REFERER')
+    if referer:
+        return redirect(referer)
+    
+    if key.version:
+        return redirect('version_detail', pk=key.version.id)
+    return redirect('api_keys')
 
 
 @login_required
@@ -1154,6 +1185,42 @@ def fetch_config_api(request):
         'synced_at': timezone.now().isoformat()
     })
 
+@csrf_exempt
+@require_POST
+def log_api_key_usage(request):
+    """
+    Dedicated endpoint for clients to report consumption/hits of a third-party API key.
+    Headers: Authorization: Bearer <ProjectToken>
+    Body: {"service": "OpenAI", "hits": 1}
+    """
+    token = request.headers.get('Authorization', '').replace('Bearer ', '').strip()
+    if not token:
+        return JsonResponse({'error': 'Unauthorized'}, status=401)
+
+    project = Project.objects.filter(api_token=token).first()
+    if not project:
+        return JsonResponse({'error': 'Invalid Token.'}, status=401)
+
+    import json
+    try:
+        data = json.loads(request.body)
+        service = data.get('service', 'Unknown API')
+        hits = int(data.get('hits', 1))
+    except (ValueError, TypeError, json.JSONDecodeError):
+        return JsonResponse({'error': 'Invalid payload.'}, status=400)
+
+    for _ in range(hits):
+        AuditLog.objects.create(
+            action="api_hit",
+            entity="ApiKey",
+            detail=f"API hit logged for {service} via project: {project.name}",
+            user="SYSTEM_API",
+            severity="info",
+            project=project
+        )
+
+    return JsonResponse({'status': 'success', 'logged_hits': hits})
+
 @login_required
 def compare_versions(request, slug=None):
     """
@@ -1258,6 +1325,7 @@ class CredentialManagementView(LoginRequiredMixin, ListView):
             queryset = queryset.filter(
                 Q(name__icontains=q) | 
                 Q(service_name__icontains=q) |
+                Q(account_email__icontains=q) |
                 Q(description__icontains=q)
             )
         
@@ -1274,6 +1342,15 @@ class CredentialManagementView(LoginRequiredMixin, ListView):
         context['active_count'] = SiteCredential.objects.filter(status='active').count()
         context['ai_count'] = SiteCredential.objects.filter(category='ai').count()
         context['cloud_count'] = SiteCredential.objects.filter(category='cloud').count()
+        
+        # Count credentials expiring within the next 7 days
+        from django.utils import timezone
+        from datetime import timedelta
+        soon = timezone.now().date() + timedelta(days=7)
+        context['expiring_soon_count'] = SiteCredential.objects.filter(
+            expiry_date__lte=soon, 
+            expiry_date__gte=timezone.now().date()
+        ).count()
         return context
 
 
@@ -1287,8 +1364,15 @@ def add_site_credential(request):
     credential_key = (request.POST.get('credential_key') or '').strip()
     credential_value = (request.POST.get('credential_value') or '').strip()
     environment = request.POST.get('environment', 'production')
+    status = request.POST.get('status', 'active')
     is_sensitive = request.POST.get('is_sensitive') == 'on'
     notes = (request.POST.get('notes') or '').strip()
+    
+    account_email = request.POST.get('account_email', '').strip()
+    account_password = request.POST.get('account_password', '').strip()
+    subscription_plan = request.POST.get('subscription_plan', '').strip()
+    expiry_date = request.POST.get('expiry_date') or None
+    notify_email = request.POST.get('notify_email', '').strip()
 
     if not name or not service_name or not credential_key or not credential_value:
         messages.error(request, 'Name, service name, credential key and value are required.')
@@ -1299,9 +1383,15 @@ def add_site_credential(request):
         category=category,
         description=description,
         service_name=service_name,
+        account_email=account_email,
+        account_password=account_password,
+        subscription_plan=subscription_plan,
+        expiry_date=expiry_date,
+        notify_email=notify_email,
         credential_key=credential_key,
         credential_value=credential_value,
         environment=environment,
+        status=status,
         is_sensitive=is_sensitive,
         notes=notes
     )
@@ -1330,6 +1420,16 @@ def edit_site_credential(request, pk):
     credential.notes = request.POST.get('notes', credential.notes)
     credential.status = request.POST.get('status', credential.status)
     
+    credential.account_email = request.POST.get('account_email', credential.account_email)
+    
+    submitted_password = (request.POST.get('account_password') or '').strip()
+    if submitted_password:
+        credential.account_password = submitted_password
+        
+    credential.subscription_plan = request.POST.get('subscription_plan', credential.subscription_plan)
+    credential.expiry_date = request.POST.get('expiry_date') or None
+    credential.notify_email = request.POST.get('notify_email', credential.notify_email)
+    
     credential.save()
     messages.success(request, f"Site credential '{credential.name}' updated successfully.")
     return redirect('credential_management')
@@ -1339,12 +1439,26 @@ def edit_site_credential(request, pk):
 @require_POST
 def reveal_site_credential(request, pk):
     credential = get_object_or_404(SiteCredential, pk=pk)
+    
+    # SECURITY: Audit Log the reveal action
+    from .models import AuditLog
+    AuditLog.objects.create(
+        action='REVEALED',
+        entity='SiteCredential',
+        detail=f"User {request.user.username} revealed the secret for '{credential.service_name} : {credential.name}'",
+        user=request.user.username,
+        severity='danger',  # Mark as high-severity action
+        field_name='credential_value',
+        is_sensitive=True
+    )
+    
     return JsonResponse({
         'id': credential.id,
         'name': credential.name,
         'credential_key': credential.credential_key,
-        'credential_value': credential.credential_value,
-        'masked_value': credential.masked_value or mask_secret(credential.credential_value),
+        'credential_value': credential.decrypted_value,  # Return decrypted for UI
+        'account_password': credential.decrypted_password, # Return decrypted password for UI
+        'masked_value': credential.masked_value or mask_secret(credential.decrypted_value),
     })
 
 
@@ -1375,9 +1489,51 @@ def manage_api_key_projects(request, pk):
         api_key.projects.remove(project)
         messages.warning(request, f"API key removed from project '{project.name}'.")
     
-    if next_url:
-        return redirect(next_url)
-    return redirect('api_keys')
+@login_required
+def export_project_data(request, pk):
+    """
+    Exports all project data (Versions, Configs, Keys) as a CSV for analysis.
+    """
+    import csv
+    from django.http import HttpResponse
+    
+    project = get_object_or_404(Project, pk=pk)
+    
+    response = HttpResponse(content_type='text/csv')
+    response['Content-Disposition'] = f'attachment; filename="{project.slug}_full_audit.csv"'
+    
+    writer = csv.writer(response)
+    # Header
+    writer.writerow(['Scope', 'Version', 'Type/Group', 'Key Name', 'Value (Masked)', 'Environment', 'Created At'])
+    
+    # 1. Export Configs
+    for version in project.versions.all():
+        for config in version.configs.all():
+            writer.writerow([
+                'Configuration',
+                version.label,
+                config.group_name or config.type,
+                config.key,
+                config.masked_value or '********',
+                'N/A',
+                config.version.created_at.strftime('%Y-%m-%d')
+            ])
+            
+        # 2. Export API Keys
+        for key in version.api_keys.all():
+            writer.writerow([
+                'API Key',
+                version.label,
+                key.service,
+                key.key_name,
+                key.masked_value or '********',
+                key.environment,
+                key.created_at.strftime('%Y-%m-%d')
+            ])
+            
+    return response
+
+# Existing redirect views...
 
 
 @login_required

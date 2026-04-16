@@ -175,7 +175,10 @@
                             <!-- Details -->
                             <div class="flex-1 min-w-0">
                                 <div class="text-xs font-bold text-gray-900 truncate">{{ key.service }}</div>
-                                <div class="text-[9px] font-mono text-gray-400 truncate">{{ key.key_name }}</div>
+                                <div class="flex items-center gap-2">
+                                    <div class="text-[9px] font-mono text-gray-400 truncate">{{ key.key_name }}</div>
+                                    <div class="text-[9px] font-mono text-gray-300">({{ key.masked_value|default:"No value" }})</div>
+                                </div>
                             </div>
 
                             <!-- Badges -->

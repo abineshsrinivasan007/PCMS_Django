@@ -210,8 +210,13 @@
                     <tbody class="divide-y divide-gray-50">
                         {% for k in version_api_keys %}
                         <tr class="hover:bg-gray-50/50 transition-colors">
-                            <td class="px-5 py-4 text-xs font-bold text-gray-900">{{ k.service }}</td>
-                            <td class="px-5 py-4 text-xs font-medium text-gray-600">{{ k.key_name|default:k.service }}</td>
+                            <td class="px-5 py-4">
+                                <div class="text-xs font-bold text-gray-900">{{ k.service }}</div>
+                            </td>
+                            <td class="px-5 py-4">
+                                <div class="text-xs font-medium text-gray-600">{{ k.key_name|default:k.service }}</div>
+                                <div class="text-[9px] font-mono text-gray-400 mt-0.5">({{ k.masked_value|default:"No value" }})</div>
+                            </td>
                             <td class="px-5 py-4">{% include 'dashboard/components/badge.html' with status=k.environment size='sm' %}</td>
                             <td class="px-5 py-4">{% include 'dashboard/components/badge.html' with status=k.status size='sm' %}</td>
                             <td class="px-5 py-4 text-xs text-gray-500">{{ k.created_at|date:"Y-m-d" }}</td>
@@ -258,8 +263,13 @@
                     <tbody class="divide-y divide-gray-50">
                         {% for k in linked_external_api_keys %}
                         <tr class="hover:bg-gray-50/50 transition-colors">
-                            <td class="px-5 py-4 text-xs font-bold text-gray-900">{{ k.service }}</td>
-                            <td class="px-5 py-4 text-xs font-medium text-gray-600">{{ k.key_name|default:k.service }}</td>
+                            <td class="px-5 py-4">
+                                <div class="text-xs font-bold text-gray-900">{{ k.service }}</div>
+                            </td>
+                            <td class="px-5 py-4">
+                                <div class="text-xs font-medium text-gray-600">{{ k.key_name|default:k.service }}</div>
+                                <div class="text-[9px] font-mono text-gray-400 mt-0.5">({{ k.masked_value|default:"No value" }})</div>
+                            </td>
                             <td class="px-5 py-4">{% include 'dashboard/components/badge.html' with status=k.environment size='sm' %}</td>
                             <td class="px-5 py-4">{% include 'dashboard/components/badge.html' with status=k.status size='sm' %}</td>
                             <td class="px-5 py-4 text-xs text-gray-500">{{ k.created_at|date:"Y-m-d" }}</td>

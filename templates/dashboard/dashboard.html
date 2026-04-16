@@ -239,96 +239,111 @@
                 </div>
             </div>
 
-            <!-- Project API Activity Leaderboard -->
-            <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
+            <!-- Project Activity Leaderboard -->
+            <div class="bg-white rounded-3xl border border-gray-100 shadow-xl shadow-gray-200/50 overflow-hidden flex flex-col">
                 <!-- Header -->
-                <div class="px-6 py-5 border-b border-gray-50 flex items-center justify-between bg-white">
+                <div class="px-7 py-6 border-b border-gray-50 flex items-center justify-between bg-white">
                     <div>
-                        <h2 class="text-[10px] font-black text-gray-900 uppercase tracking-[0.2em]">Project Activity
-                        </h2>
-                        <p class="text-[10px] text-gray-400 font-medium mt-0.5">Audit events across workspace</p>
+                        <div class="flex items-center gap-2 mb-1">
+                            <h2 class="text-[11px] font-black text-slate-900 uppercase tracking-[0.2em]">Project Activity</h2>
+                            <div class="flex items-center gap-1 px-2 py-0.5 bg-indigo-50 border border-indigo-100 rounded-full">
+                                <span class="w-1 h-1 rounded-full bg-indigo-500 animate-pulse"></span>
+                                <span class="text-[8px] font-black text-indigo-600 uppercase tracking-widest">Real-time</span>
+                            </div>
+                        </div>
+                        <p class="text-[10px] text-slate-400 font-medium tracking-tight">Audit events across global workspace</p>
                     </div>
-                    <div class="flex items-center gap-4">
-
-                        <div class="text-right">
-                            <div class="text-lg font-black text-gray-900 leading-none">{{ total_hits }}</div>
-                            <div class="text-[8px] font-bold text-gray-400 uppercase tracking-widest">Total Events</div>
-                        </div>
-                        <div class="h-8 w-px bg-gray-100"></div>
-                        <div
-                            class="flex items-center gap-1.5 px-2.5 py-1 bg-indigo-50/50 border border-indigo-100 rounded-full">
-                            <span class="w-1 h-1 rounded-full bg-indigo-500 animate-pulse"></span>
-                            <span
-                                class="text-[8px] font-black text-indigo-600 uppercase tracking-widest">Real-time</span>
-                        </div>
+                    <div class="text-right">
+                        <div class="text-2xl font-black text-slate-900 leading-none tracking-tighter">{{ total_hits }}</div>
+                        <div class="text-[8px] font-bold text-slate-400 uppercase tracking-widest mt-1">Total Events</div>
                     </div>
                 </div>
 
                 <!-- Leaderboard List -->
                 <div class="divide-y divide-gray-50 bg-white">
-                    {% for entry in per_project_hits %}
-                    <div class="px-6 py-4 hover:bg-gray-50/30 transition-all duration-300">
-                        <div class="flex items-center justify-between mb-3">
-                            <div class="flex items-center gap-3">
-                                <!-- Subtle Rank Indicator -->
-                                <div class="w-5 h-5 flex items-center justify-center rounded-md text-[9px] font-black border {% if forloop.counter == 1 %}bg-gray-900 border-gray-900 text-white{% else %}bg-white border-gray-200 text-gray-400{% endif %}">
+                    {% for entry in per_project_hits|slice:":5" %}
+                    <div class="px-7 py-5 hover:bg-slate-50/50 transition-all duration-300 group">
+                        <div class="flex items-center justify-between mb-4">
+                            <div class="flex items-center gap-4">
+                                <!-- Rank with Dynamic Color -->
+                                <div class="w-6 h-6 flex items-center justify-center rounded-lg text-[10px] font-black border transition-transform group-hover:scale-110
+                                    {% if forloop.counter == 1 %}bg-slate-950 border-slate-950 text-white shadow-lg shadow-slate-200
+                                    {% elif forloop.counter == 2 %}bg-white border-blue-200 text-blue-600
+                                    {% elif forloop.counter == 3 %}bg-white border-violet-200 text-violet-600
+                                    {% else %}bg-white border-slate-100 text-slate-400{% endif %}">
                                     {{ forloop.counter }}
                                 </div>
-                                <!-- Project Info -->
-                                <div class="flex items-center gap-2.5">
-                                    <div
-                                        class="w-8 h-8 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-center text-[10px] font-black text-gray-500">
+                                <!-- Avatar & Info -->
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-xl flex items-center justify-center text-[11px] font-black transition-all border border-slate-100/50
+                                        {% if forloop.counter == 1 %}bg-indigo-50 text-indigo-600 shadow-inner
+                                        {% elif forloop.counter == 2 %}bg-blue-50 text-blue-600
+                                        {% elif forloop.counter == 3 %}bg-violet-50 text-violet-600
+                                        {% else %}bg-slate-50 text-slate-500{% endif %}">
                                         {{ entry.project.name|slice:":2"|upper }}
                                     </div>
-                                    <div>
+                                    <div class="min-w-0">
                                         <a href="{% url 'project_detail' entry.project.slug %}"
-                                            class="text-[11px] font-extrabold text-gray-900 hover:text-indigo-600 transition-colors block leading-none">
+                                            class="text-xs font-black text-slate-900 hover:text-indigo-600 transition-colors block leading-tight truncate">
                                             {{ entry.project.name }}
                                         </a>
-                                        <div
-                                            class="text-[9px] text-gray-400 font-medium mt-1 uppercase tracking-tighter">
-                                            {{ entry.project.slug }}</div>
+                                        <div class="text-[9px] text-slate-400 font-bold mt-0.5 uppercase tracking-widest flex items-center gap-1.5">
+                                            <span>{{ entry.project.slug }}</span>
+                                            {% if forloop.counter < 3 %}
+                                            <svg class="w-2 h-2 text-emerald-500" fill="currentColor" viewBox="0 0 20 20">
+                                                <path fill-rule="evenodd" d="M12.395 2.553a1 1 0 00-1.450 1.254l.519.519a8.96 8.96 0 00-4.04 11.235c-1.121-1.121-2.073-2.352-2.767-3.61a1 1 0 00-1.748.971c2.04 3.669 5.378 6.136 9.1 6.136a9 9 0 008.232-13.142l-.519-.519a1 1 0 00-1.254-1.450l-2.073.691a1 1 0 00-.691 2.073l.519-.519a7 7 0 01-5.12 11.417" clip-rule="evenodd" />
+                                            </svg>
+                                            {% endif %}
+                                        </div>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- Hits & Percentage -->
                             <div class="text-right">
-                                <div class="text-sm font-black text-gray-900 leading-none">{{ entry.hits }}</div>
+                                <div class="text-sm font-black text-slate-900 tabular-nums">{{ entry.hits }}</div>
+                                <div class="text-[8px] font-bold text-slate-400 uppercase tracking-widest">Hits</div>
                             </div>
-
                         </div>
 
-                        <!-- Professional Slim Progress Bar -->
-                        <div class="relative w-full h-1 bg-gray-100 rounded-full overflow-hidden">
-                            <div class="absolute inset-y-0 left-0 rounded-full transition-all duration-1000 ease-out {% if forloop.counter == 1 %}bg-indigo-500{% else %}bg-gray-300{% endif %}"
+                        <!-- Enhanced Progress Indicator -->
+                        <div class="relative w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="absolute inset-y-0 left-0 rounded-full transition-all duration-1000 ease-out 
+                                {% if forloop.counter == 1 %}bg-gradient-to-r from-indigo-500 to-indigo-600
+                                {% elif forloop.counter == 2 %}bg-gradient-to-r from-blue-400 to-blue-500
+                                {% elif forloop.counter == 3 %}bg-gradient-to-r from-violet-400 to-violet-500
+                                {% else %}bg-slate-300{% endif %}"
                                 style="width: {{ entry.pct }}%">
                             </div>
                         </div>
                     </div>
                     {% empty %}
-                    <div class="px-6 py-12 text-center">
-                        <div
-                            class="w-10 h-10 rounded-xl bg-gray-50 flex items-center justify-center mx-auto mb-3 opacity-50">
-                            <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                                    d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                    <div class="px-7 py-16 text-center">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-50 flex items-center justify-center mx-auto mb-4 opacity-50 border border-slate-100">
+                            <svg class="w-6 h-6 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
                             </svg>
                         </div>
-                        <p class="text-[9px] font-black text-gray-400 uppercase tracking-widest">No project activity
-                            recorded</p>
+                        <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">No activity recorded</p>
                     </div>
                     {% endfor %}
                 </div>
 
                 <!-- Footer -->
-                <div class="px-6 py-3 bg-gray-50/50 border-t border-gray-50">
+                <div class="px-7 py-4 bg-slate-50/30 border-t border-gray-50 mt-auto">
                     <div class="flex items-center justify-between">
-                        <span class="text-[9px] text-gray-400 font-bold uppercase tracking-widest">Aggregate
-                            Traffic</span>
+                        <div class="flex items-center gap-2">
+                             <div class="flex -space-x-2">
+                                 {% for entry in per_project_hits|slice:":3" %}
+                                 <div class="w-5 h-5 rounded-full border-2 border-white bg-slate-200 flex items-center justify-center text-[7px] font-black text-slate-500">{{ entry.project.name|slice:":1" }}</div>
+                                 {% endfor %}
+                             </div>
+                             <span class="text-[9px] text-slate-400 font-bold uppercase tracking-widest pl-1">Aggregate Traffic</span>
+                        </div>
                         <a href="{% url 'audit_logs' %}"
-                            class="text-[9px] font-black text-gray-400 hover:text-indigo-600 uppercase tracking-widest transition-colors">View
-                            Logs →</a>
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-[9px] font-black text-slate-600 hover:text-indigo-600 hover:border-indigo-100 transition-all shadow-sm">
+                            View Detailed Logs
+                            <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                        </a>
                     </div>
                 </div>
             </div>

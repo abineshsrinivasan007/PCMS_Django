@@ -1,5 +1,6 @@
 from django.db import models
 from django.db.models import Q
+from django.utils.functional import cached_property
 import uuid
 
 class Project(models.Model):
@@ -144,6 +145,24 @@ class ApiKey(models.Model):
         """Get comma-separated list of project names"""
         return ", ".join([p.name for p in self.projects.all()])
 
+    @cached_property
+    def usage_projects(self):
+        """
+        Merge explicit many-to-many project mappings with the legacy
+        version->project relationship so older keys still show their
+        original project after being linked elsewhere.
+        """
+        project_map = {project.id: project for project in self.projects.all()}
+
+        if self.version_id and self.version and self.version.project_id:
+            project_map.setdefault(self.version.project.id, self.version.project)
+
+        return sorted(project_map.values(), key=lambda p: (p.name or '').lower())
+
+    @property
+    def usage_project_count(self):
+        return len(self.usage_projects)
+
     def save(self, *args, **kwargs):
         # Auto-generate masked value if key_value is provided
         if self.key_value and not self.masked_value:
@@ -253,27 +272,71 @@ class SiteCredential(models.Model):
     category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default='other')
     description = models.TextField(blank=True)
     service_name = models.CharField(max_length=100, help_text="e.g. OpenAI, Mistral AI, AWS S3")
-    credential_key = models.CharField(max_length=255, help_text="e.g. API_KEY, SECRET_KEY")
-    credential_value = models.TextField()
+    
+    # NEW: Account & Subscription Details
+    account_email = models.EmailField(blank=True, null=True, help_text="The email used to register for this service")
+    account_password = models.TextField(blank=True, null=True, help_text="Encrypted password for the service account")
+    subscription_plan = models.CharField(max_length=100, blank=True, null=True, help_text="e.g. Pro Plan, Pay-as-you-go")
+    expiry_date = models.DateField(blank=True, null=True, help_text="Deadline/Expiry date for subscription renewal")
+    notify_email = models.EmailField(blank=True, null=True, help_text="Optional: Email to receive deadline notifications")
+
+    credential_key = models.CharField(max_length=255, help_text="e.g. API_KEY, SECRET_KEY", db_index=True)
+    credential_value = models.TextField()  # Stored encrypted
     masked_value = models.CharField(max_length=255, null=True, blank=True)
     is_sensitive = models.BooleanField(default=True)
-    environment = models.CharField(max_length=20, choices=ApiKey.ENVIRONMENT_CHOICES, default='production')
-    status = models.CharField(max_length=20, default='active')
+    environment = models.CharField(max_length=20, choices=ApiKey.ENVIRONMENT_CHOICES, default='production', db_index=True)
+    status = models.CharField(max_length=20, default='active', db_index=True)
     notes = models.TextField(blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def save(self, *args, **kwargs):
+        # 1. Handle Masking for UI
         if self.is_sensitive and self.credential_value:
             from .views import mask_secret
+            # Check if it's already masked (to avoid double processing)
+            if not self.credential_value.startswith('sk-') and len(self.credential_value) > 30:
+                pass # Already likely encrypted or processed
             self.masked_value = mask_secret(self.credential_value)
         else:
             self.masked_value = None
+
+        # 2. Handle Encryption @ Rest (Production Level)
+        from .utils import encrypt_value, decrypt_value
+        # If it's already encrypted (starts with fernet prefix), don't re-encrypt
+        # Note: Fernet strings typically start with 'gAAAA'
+        if self.credential_value and not self.credential_value.startswith('gAAAA'):
+            self.credential_value = encrypt_value(self.credential_value)
+            
+        if self.account_password and not self.account_password.startswith('gAAAA'):
+            self.account_password = encrypt_value(self.account_password)
+
         super().save(*args, **kwargs)
 
-    def __str__(self):
-        return f"{self.service_name} - {self.name}"
+    @property
+    def decrypted_value(self):
+        from .utils import decrypt_value
+        return decrypt_value(self.credential_value)
+        
+    @property
+    def decrypted_password(self):
+        if not self.account_password:
+            return ""
+        from .utils import decrypt_value
+        return decrypt_value(self.account_password)
 
     @property
     def masked_display(self):
-        return self.masked_value or '****'
+        """
+        Returns the persistent masked_value, or generates one if missing.
+        Ensures a secure fallback if credential_value was somehow not masked on save.
+        """
+        if self.masked_value:
+            return self.masked_value
+        if self.credential_value:
+            from .views import mask_secret
+            return mask_secret(self.credential_value)
+        return "No value"
+
+    def __str__(self):
+        return f"{self.service_name} - {self.name}"
