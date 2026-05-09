@@ -209,6 +209,7 @@
                     </svg>
                     Projects
                 </a>
+                {% if user.is_superuser or user.is_staff %}
                 <a href="{% url 'api_keys' %}"
                     class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all mb-0.5 {% if 'api_keys' in request.resolver_match.url_name %}bg-white/10 text-white font-medium shadow-[0_0_15px_rgba(255,255,255,0.05)]{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">
                     <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -236,6 +237,7 @@
                     </svg>
                     Credential Management
                 </a>
+                {% endif %}
             </div>
             <div class="mb-5">
                 <div class="text-[10px] font-semibold text-gray-500 uppercase tracking-widest px-2 mb-1.5">Reports</div>
@@ -247,7 +249,6 @@
                     </svg>
                     API Hit Counts
                 </a>
-
                 <a href="{% url 'audit_logs' %}"
                     class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all mb-0.5 {% if 'audit_logs' in request.resolver_match.url_name %}bg-white/10 text-white font-medium shadow-[0_0_15px_rgba(255,255,255,0.05)]{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">
                     <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -257,6 +258,16 @@
                     </svg>
                     Audit Logs
                 </a>
+            </div>
+            <a href="{% url 'billing_hub' %}"
+                class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all mb-0.5 {% if 'billing_hub' in request.resolver_match.url_name or 'anthropic_analytics' in request.resolver_match.url_name %}bg-white/10 text-white font-medium shadow-[0_0_15px_rgba(255,255,255,0.05)]{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">
+                <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z">
+                    </path>
+                </svg>
+                Usage & Billing
+            </a>
             </div>
             <div class="mb-5">
                 <div class="text-[10px] font-semibold text-gray-500 uppercase tracking-widest px-2 mb-1.5">System</div>
@@ -268,6 +279,17 @@
                     </svg>
                     Team
                 </a>
+                {% if user.is_superuser or user.is_staff %}
+                <a href="{% url 'user_management' %}"
+                    class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-all mb-0.5 {% if 'user_management' in request.resolver_match.url_name %}bg-white/10 text-white font-medium shadow-[0_0_15px_rgba(255,255,255,0.05)]{% else %}text-gray-400 hover:text-white hover:bg-white/5{% endif %}">
+                    <svg class="w-4 h-4 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z">
+                        </path>
+                    </svg>
+                    Users
+                </a>
+                {% endif %}
             </div>
         </nav>
         <div class="px-3 py-4 border-t border-gray-800 bg-gray-950/50 backdrop-blur-sm">
@@ -304,6 +326,49 @@
         </div>
     </header>
 
+    <!-- Global Toast Notifications -->
+    {% if messages %}
+    <div id="toast-container" class="fixed top-20 right-6 z-[100] flex flex-col gap-3 pointer-events-none">
+        {% for message in messages %}
+        <div class="toast-message pointer-events-auto flex items-start gap-3 p-4 bg-white border rounded-xl shadow-xl transform transition-all duration-300 translate-x-full opacity-0 max-w-sm
+            {% if message.tags == 'error' %}border-red-200{% elif message.tags == 'success' %}border-emerald-200{% elif message.tags == 'warning' %}border-amber-200{% else %}border-blue-200{% endif %}">
+            
+            <div class="flex-shrink-0 mt-0.5">
+                {% if message.tags == 'error' %}
+                <div class="w-8 h-8 rounded-full bg-red-50 flex items-center justify-center text-red-500">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                </div>
+                {% elif message.tags == 'success' %}
+                <div class="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-500">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+                </div>
+                {% elif message.tags == 'warning' %}
+                <div class="w-8 h-8 rounded-full bg-amber-50 flex items-center justify-center text-amber-500">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                </div>
+                {% else %}
+                <div class="w-8 h-8 rounded-full bg-blue-50 flex items-center justify-center text-blue-500">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                </div>
+                {% endif %}
+            </div>
+            <div class="flex-1">
+                <h4 class="text-xs font-black text-gray-900 uppercase tracking-widest mb-1">
+                    {% if message.tags == 'error' %}Action Failed
+                    {% elif message.tags == 'success' %}Success
+                    {% elif message.tags == 'warning' %}Warning
+                    {% else %}Notice{% endif %}
+                </h4>
+                <p class="text-xs text-gray-600 font-medium leading-relaxed">{{ message }}</p>
+            </div>
+            <button onclick="this.closest('.toast-message').remove()" class="flex-shrink-0 text-gray-400 hover:text-gray-600 p-1">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
     <main class="ml-56 pt-14">
         {% block content %}{% endblock %}
     </main>
@@ -313,6 +378,25 @@
 
     {% block scripts %}{% endblock %}
     {% block extra_js %}{% endblock %}
+
+    <script>
+        // Toast Notification Animation Logic
+        document.addEventListener('DOMContentLoaded', () => {
+            const toasts = document.querySelectorAll('.toast-message');
+            toasts.forEach((toast, index) => {
+                // Slide in with a slight stagger
+                setTimeout(() => {
+                    toast.classList.remove('translate-x-full', 'opacity-0');
+                }, 100 + (index * 100));
+
+                // Auto dismiss after 5 seconds
+                setTimeout(() => {
+                    toast.classList.add('translate-x-full', 'opacity-0');
+                    setTimeout(() => toast.remove(), 300); // Wait for transition
+                }, 5000 + (index * 100));
+            });
+        });
+    </script>
 </body>
 
 </html>

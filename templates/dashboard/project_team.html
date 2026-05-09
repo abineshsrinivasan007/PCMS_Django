@@ -1,0 +1,349 @@
+{% extends 'base.html' %}
+{% block title %}Team Access — {{ project.name }} | ConfigHub{% endblock %}
+{% block page_title %}Team Access{% endblock %}
+
+{% block content %}
+<div class="px-8 py-8 bg-[#f8fafc] min-h-screen">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-8">
+        <div class="flex items-center gap-4">
+            <a href="{% url 'project_detail' project.slug %}" class="w-9 h-9 bg-white border border-slate-200 rounded-xl flex items-center justify-center hover:bg-slate-50 transition-colors shadow-sm">
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+            </a>
+            <div>
+                <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">{{ project.name }}</p>
+                <h1 class="text-2xl font-black text-slate-900 tracking-tight leading-none flex items-center gap-2.5">
+                    <svg class="w-6 h-6 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    Team Access Control
+                </h1>
+            </div>
+        </div>
+
+        {% if my_role == 'admin' or my_role == 'manager' or my_role == 'team_lead' %}
+        <button onclick="document.getElementById('inviteModal').classList.remove('hidden')"
+            class="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-200">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path></svg>
+            Invite Member
+        </button>
+        {% endif %}
+    </div>
+
+
+
+    <!-- Role Legend -->
+    <div class="grid grid-cols-3 gap-4 mb-8">
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 flex items-start gap-4">
+            <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-md">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+            </div>
+            <div>
+                <div class="text-sm font-black text-slate-800">Manager / TL</div>
+                <div class="text-[10px] text-slate-400 font-medium mt-1 leading-relaxed">Full project access — create, edit, delete, reveal secrets, manage members.</div>
+            </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 flex items-start gap-4">
+            <div class="w-10 h-10 rounded-xl bg-amber-500 flex items-center justify-center shadow-md">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+            </div>
+            <div>
+                <div class="text-sm font-black text-slate-800">Developer</div>
+                <div class="text-[10px] text-slate-400 font-medium mt-1 leading-relaxed">Granular access — only what Admin explicitly grants per project.</div>
+            </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5 flex items-start gap-4">
+            <div class="w-10 h-10 rounded-xl bg-slate-700 flex items-center justify-center shadow-md">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+            </div>
+            <div>
+                <div class="text-sm font-black text-slate-800">Security Model</div>
+                <div class="text-[10px] text-slate-400 font-medium mt-1 leading-relaxed">Enforced at API & view level. Audit logs capture every access event.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Member Table -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-50 flex items-center justify-between">
+            <h2 class="text-[10px] font-black text-slate-800 uppercase tracking-[0.2em] flex items-center gap-2">
+                <span class="w-1 h-4 bg-indigo-500 rounded-full"></span>
+                Project Members
+                <span class="ml-1 px-2 py-0.5 bg-slate-100 text-slate-500 rounded-lg text-[9px]">{{ project_members.count }}</span>
+            </h2>
+        </div>
+
+        {% if project_members %}
+        <table class="w-full">
+            <thead>
+                <tr class="text-[8px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-50 bg-slate-50/30">
+                    <th class="px-6 py-3 text-left">Member</th>
+                    <th class="px-6 py-3 text-left">Role</th>
+                    <th class="px-6 py-3 text-left">Developer Permissions</th>
+                    <th class="px-6 py-3 text-left">Invited By</th>
+                    <th class="px-6 py-3 text-left">Joined</th>
+                    <th class="px-6 py-3 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-50">
+                {% for m in project_members %}
+                <tr class="group hover:bg-slate-50/30 transition-all">
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-black text-white
+                                {% if m.role == 'manager' %}bg-indigo-600{% elif m.role == 'team_lead' %}bg-violet-600{% else %}bg-amber-500{% endif %}">
+                                {{ m.user.username|slice:":2"|upper }}
+                            </div>
+                            <div>
+                                <div class="text-sm font-black text-slate-800">{{ m.user.get_full_name|default:m.user.username }}</div>
+                                <div class="text-[9px] text-slate-400 font-medium">{{ m.user.email }}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <span class="px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest border
+                            {% if m.role == 'manager' %}bg-indigo-50 text-indigo-700 border-indigo-100
+                            {% elif m.role == 'team_lead' %}bg-violet-50 text-violet-700 border-violet-100
+                            {% else %}bg-amber-50 text-amber-700 border-amber-100{% endif %}">
+                            {{ m.get_role_display }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4">
+                        {% if m.is_privileged %}
+                            <span class="text-[9px] text-emerald-600 font-black uppercase tracking-widest flex items-center gap-1">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+                                Full Access
+                            </span>
+                        {% else %}
+                            <div class="flex flex-wrap gap-1">
+                                {% if m.can_view_config %}
+                                <span class="px-1.5 py-0.5 bg-blue-50 text-blue-600 border border-blue-100 rounded text-[8px] font-bold">View Config</span>
+                                {% endif %}
+                                {% if m.can_add_edit_config %}
+                                <span class="px-1.5 py-0.5 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded text-[8px] font-bold">Edit Config</span>
+                                {% endif %}
+                                {% if m.can_reveal_secrets %}
+                                <span class="px-1.5 py-0.5 bg-red-50 text-red-600 border border-red-100 rounded text-[8px] font-bold">Reveal Secrets</span>
+                                {% endif %}
+                                {% if m.can_view_hit_counts %}
+                                <span class="px-1.5 py-0.5 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded text-[8px] font-bold">Hit Counts</span>
+                                {% endif %}
+                                {% if m.can_view_audit_logs %}
+                                <span class="px-1.5 py-0.5 bg-slate-50 text-slate-600 border border-slate-100 rounded text-[8px] font-bold">Audit Logs</span>
+                                {% endif %}
+                                {% if not m.can_view_config and not m.can_add_edit_config and not m.can_reveal_secrets and not m.can_view_hit_counts and not m.can_view_audit_logs %}
+                                <span class="text-[9px] text-slate-300 font-bold">No permissions granted</span>
+                                {% endif %}
+                            </div>
+                        {% endif %}
+                    </td>
+                    <td class="px-6 py-4 text-xs text-slate-400 font-medium">
+                        {{ m.invited_by.username|default:"System" }}
+                    </td>
+                    <td class="px-6 py-4 text-[10px] text-slate-400 font-mono">
+                        {{ m.joined_at|date:"M d, Y" }}
+                    </td>
+                    <td class="px-6 py-4 text-right">
+                        {% if my_role == 'admin' or my_role == 'manager' or my_role == 'team_lead' %}
+                        <div class="flex items-center justify-end gap-2">
+                            <!-- Edit Permissions -->
+                            <button onclick="openEditModal({{ m.pk }}, '{{ m.role }}', {{ m.can_view_config|yesno:'true,false' }}, {{ m.can_add_edit_config|yesno:'true,false' }}, {{ m.can_reveal_secrets|yesno:'true,false' }}, {{ m.can_view_hit_counts|yesno:'true,false' }}, {{ m.can_view_audit_logs|yesno:'true,false' }})"
+                                class="w-8 h-8 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-center text-slate-400 hover:text-indigo-600 hover:border-indigo-200 transition-all"
+                                title="Edit Permissions">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                            </button>
+                            <!-- Remove -->
+                            <form method="post" action="{% url 'remove_project_member' project.slug m.pk %}" onsubmit="return confirm('Remove {{ m.user.username }} from this project?')">
+                                {% csrf_token %}
+                                <button type="submit" class="w-8 h-8 bg-slate-50 border border-slate-200 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-500 hover:border-red-100 transition-all" title="Remove Member">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7a4 4 0 11-8 0 4 4 0 018 0zM9 14a6 6 0 00-6 6v1h12v-1a6 6 0 00-6-6zM21 12h-6"></path></svg>
+                                </button>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="py-20 text-center">
+            <div class="w-16 h-16 bg-slate-50 border border-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                <svg class="w-8 h-8 text-slate-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+            </div>
+            <h3 class="text-sm font-black text-slate-400 uppercase tracking-widest">No members yet</h3>
+            <p class="text-[10px] text-slate-300 mt-1 uppercase tracking-widest">Invite your first team member using the button above.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ══════════════ INVITE MODAL ══════════════ -->
+<div id="inviteModal" class="hidden fixed inset-0 z-50 bg-black/30 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-8">
+        <div class="flex items-center justify-between mb-6">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path></svg>
+                </div>
+                <h3 class="text-lg font-black text-slate-900">Invite Member</h3>
+            </div>
+            <button onclick="document.getElementById('inviteModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+
+        <form method="post" action="{% url 'invite_project_member' project.slug %}">
+            {% csrf_token %}
+            <div class="space-y-5">
+                <!-- Username -->
+                <div>
+                    <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest block mb-1.5">Username</label>
+                    <select name="username" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all appearance-none">
+                        <option value="">— Select User —</option>
+                        {% for u in all_users %}
+                        <option value="{{ u.username }}">{{ u.get_full_name|default:u.username }} ({{ u.username }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <!-- Role -->
+                <div>
+                    <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest block mb-1.5">Role</label>
+                    <select name="role" id="inviteRole" onchange="togglePermissions()" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition-all appearance-none">
+                        <option value="manager">Manager — Full Access</option>
+                        <option value="team_lead">Team Lead — Full Access</option>
+                        <option value="developer" selected>Developer — Custom Permissions</option>
+                    </select>
+                </div>
+
+                <!-- Developer Permissions (visible only if role = developer) -->
+                <div id="permissionsSection" class="bg-slate-50 rounded-2xl p-5 border border-slate-100">
+                    <p class="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-4 flex items-center gap-2">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                        Grant Developer Permissions
+                    </p>
+                    <div class="space-y-3">
+                        {% for perm_key, perm_label, icon_path in perms_list %}
+                        <label class="flex items-center gap-3 cursor-pointer group">
+                            <div class="relative">
+                                <input type="checkbox" name="{{ perm_key }}" class="peer sr-only" {% if perm_key == 'can_view_config' %}checked{% endif %}>
+                                <div class="w-5 h-5 bg-white border-2 border-slate-200 rounded-md peer-checked:bg-indigo-600 peer-checked:border-indigo-600 transition-all flex items-center justify-center">
+                                    <svg class="w-3 h-3 text-white opacity-0 peer-checked:opacity-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                                </div>
+                            </div>
+                            <span class="text-xs font-semibold text-slate-600 group-hover:text-slate-800">{{ perm_label }}</span>
+                        </label>
+                        {% endfor %}
+                        <!-- Static fallback if perms_list not passed -->
+                        {% if not perms_list %}
+                        <label class="flex items-center gap-3 cursor-pointer"><input type="checkbox" name="can_view_config" checked class="w-4 h-4 accent-indigo-600 rounded"> <span class="text-xs font-semibold text-slate-700">View Config Keys (masked)</span></label>
+                        <label class="flex items-center gap-3 cursor-pointer"><input type="checkbox" name="can_add_edit_config" class="w-4 h-4 accent-indigo-600 rounded"> <span class="text-xs font-semibold text-slate-700">Add / Edit Config Keys</span></label>
+                        <label class="flex items-center gap-3 cursor-pointer"><input type="checkbox" name="can_reveal_secrets" class="w-4 h-4 accent-indigo-600 rounded"> <span class="text-xs font-semibold text-slate-700">Reveal Secret Values</span></label>
+                        <label class="flex items-center gap-3 cursor-pointer"><input type="checkbox" name="can_view_hit_counts" class="w-4 h-4 accent-indigo-600 rounded"> <span class="text-xs font-semibold text-slate-700">View API Hit Counts</span></label>
+                        <label class="flex items-center gap-3 cursor-pointer"><input type="checkbox" name="can_view_audit_logs" class="w-4 h-4 accent-indigo-600 rounded"> <span class="text-xs font-semibold text-slate-700">View Audit Logs</span></label>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex gap-3 mt-7">
+                <button type="button" onclick="document.getElementById('inviteModal').classList.add('hidden')"
+                    class="flex-1 px-4 py-3 bg-slate-100 text-slate-600 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-slate-200 transition-all">Cancel</button>
+                <button type="submit"
+                    class="flex-1 px-4 py-3 bg-indigo-600 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-200 flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg>
+                    Send Invite
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ══════════════ EDIT PERMISSIONS MODAL ══════════════ -->
+<div id="editModal" class="hidden fixed inset-0 z-50 bg-black/30 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-8">
+        <div class="flex items-center justify-between mb-6">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-amber-500 rounded-xl flex items-center justify-center">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                </div>
+                <h3 class="text-lg font-black text-slate-900">Edit Permissions</h3>
+            </div>
+            <button onclick="document.getElementById('editModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+
+        <form method="post" id="editForm">
+            {% csrf_token %}
+            <!-- Role -->
+            <div class="mb-5">
+                <label class="text-[9px] font-black text-slate-500 uppercase tracking-widest block mb-1.5">Role</label>
+                <select name="role" id="editRole" onchange="toggleEditPermissions()" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 appearance-none">
+                    <option value="manager">Manager — Full Access</option>
+                    <option value="team_lead">Team Lead — Full Access</option>
+                    <option value="developer">Developer — Custom Permissions</option>
+                </select>
+            </div>
+
+            <div id="editPermissionsSection" class="bg-slate-50 rounded-2xl p-5 border border-slate-100 space-y-3">
+                <p class="text-[9px] font-black text-slate-500 uppercase tracking-widest mb-3">Developer Permissions</p>
+                <label class="flex items-center gap-3 cursor-pointer"><input type="checkbox" id="edit_can_view_config" name="can_view_config" class="w-4 h-4 accent-indigo-600 rounded"> <span class="text-xs font-semibold text-slate-700">View Config Keys</span></label>
+                <label class="flex items-center gap-3 cursor-pointer"><input type="checkbox" id="edit_can_add_edit_config" name="can_add_edit_config" class="w-4 h-4 accent-indigo-600 rounded"> <span class="text-xs font-semibold text-slate-700">Add / Edit Config Keys</span></label>
+                <label class="flex items-center gap-3 cursor-pointer"><input type="checkbox" id="edit_can_reveal_secrets" name="can_reveal_secrets" class="w-4 h-4 accent-indigo-600 rounded"> <span class="text-xs font-semibold text-slate-700">Reveal Secret Values</span></label>
+                <label class="flex items-center gap-3 cursor-pointer"><input type="checkbox" id="edit_can_view_hit_counts" name="can_view_hit_counts" class="w-4 h-4 accent-indigo-600 rounded"> <span class="text-xs font-semibold text-slate-700">View API Hit Counts</span></label>
+                <label class="flex items-center gap-3 cursor-pointer"><input type="checkbox" id="edit_can_view_audit_logs" name="can_view_audit_logs" class="w-4 h-4 accent-indigo-600 rounded"> <span class="text-xs font-semibold text-slate-700">View Audit Logs</span></label>
+            </div>
+
+            <div class="flex gap-3 mt-7">
+                <button type="button" onclick="document.getElementById('editModal').classList.add('hidden')"
+                    class="flex-1 px-4 py-3 bg-slate-100 text-slate-600 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-slate-200 transition-all">Cancel</button>
+                <button type="submit"
+                    class="flex-1 px-4 py-3 bg-amber-500 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-amber-600 transition-all shadow-lg shadow-amber-100 flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                    Save Changes
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function togglePermissions() {
+        const role = document.getElementById('inviteRole').value;
+        const section = document.getElementById('permissionsSection');
+        section.style.display = role === 'developer' ? 'block' : 'none';
+    }
+
+    function toggleEditPermissions() {
+        const role = document.getElementById('editRole').value;
+        const section = document.getElementById('editPermissionsSection');
+        section.style.display = role === 'developer' ? 'block' : 'none';
+    }
+
+    function openEditModal(memberPk, role, viewConfig, addEdit, reveal, hitCounts, auditLogs) {
+        const form  = document.getElementById('editForm');
+        form.action = `/projects/{{ project.slug }}/members/${memberPk}/update/`;
+
+        document.getElementById('editRole').value = role;
+        document.getElementById('edit_can_view_config').checked     = viewConfig;
+        document.getElementById('edit_can_add_edit_config').checked  = addEdit;
+        document.getElementById('edit_can_reveal_secrets').checked   = reveal;
+        document.getElementById('edit_can_view_hit_counts').checked  = hitCounts;
+        document.getElementById('edit_can_view_audit_logs').checked  = auditLogs;
+
+        toggleEditPermissions();
+        document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    // Close modals on backdrop click
+    ['inviteModal', 'editModal'].forEach(id => {
+        document.getElementById(id).addEventListener('click', function(e) {
+            if (e.target === this) this.classList.add('hidden');
+        });
+    });
+
+    // Init state on load
+    togglePermissions();
+</script>
+{% endblock %}

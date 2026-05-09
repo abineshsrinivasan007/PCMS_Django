@@ -137,18 +137,20 @@
                             </td>
                             <td class="py-4 px-6">
                                 <div class="text-[11px] font-bold text-gray-900">{{ d.name }}</div>
-                                <div class="text-[9px] text-gray-400 font-bold uppercase tracking-widest">{{ d.base.service|default:d.head.service }}</div>
+                                <div class="text-[9px] text-gray-400 font-bold uppercase tracking-widest">
+                                    {% if d.base %}{{ d.base.service }}{% else %}{{ d.head.service }}{% endif %}
+                                </div>
                             </td>
                             <td class="py-4 px-6">
                                 <code class="text-[10px] font-mono text-gray-400 
                                     {% if d.status == 'changed' %}line-through{% endif %}">
-                                    {{ d.base.masked_value|default:"—" }}
+                                    {% if d.base %}{{ d.base.masked_value }}{% else %}—{% endif %}
                                 </code>
                             </td>
                             <td class="py-4 px-6">
                                 <code class="text-[10px] font-mono 
                                     {% if d.status == 'changed' %}text-amber-600 font-bold{% elif d.status == 'added' %}text-emerald-600 font-bold{% else %}text-gray-400{% endif %}">
-                                    {{ d.head.masked_value|default:"—" }}
+                                    {% if d.head %}{{ d.head.masked_value }}{% else %}—{% endif %}
                                 </code>
                             </td>
                         </tr>

@@ -1,120 +1,176 @@
 {% extends 'base.html' %}
-
 {% block title %}Team | ConfigHub{% endblock %}
 {% block page_title %}Team{% endblock %}
 {% block page_path %}/team{% endblock %}
 
 {% block content %}
-<div class="px-8 py-8 bg-[#f4f6f9] min-h-screen">
+<div class="px-8 py-8 bg-[#f8fafc] min-h-screen">
 
-    <!-- Page Header -->
+    <!-- Header -->
     <div class="flex items-center justify-between mb-8">
         <div>
-            <h1 class="text-2xl font-black text-gray-900 tracking-tight">Team</h1>
-            <p class="text-sm text-gray-400 font-medium mt-1">Manage member access and collaboration roles</p>
+            <h1 class="text-3xl font-black text-slate-900 tracking-tight">Global Team</h1>
+            <p class="text-sm text-slate-400 font-medium mt-1">Directory of all ecosystem members and their access levels</p>
         </div>
-        <button
-            class="bg-gray-900 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-black transition-all flex items-center gap-2 shadow-lg shadow-gray-200">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
-            </svg>
-            Invite Member
-        </button>
+        {% if user.is_superuser or user.is_staff %}
+        <div class="flex items-center gap-3">
+            <a href="{% url 'user_management' %}"
+                class="flex items-center gap-2 px-6 py-3 bg-slate-900 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-black transition-all shadow-xl shadow-slate-200">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                Manage Access
+            </a>
+        </div>
+        {% endif %}
     </div>
 
-    <!-- Roles Card -->
-    <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-7 mb-6">
-        <div class="text-[9px] font-black text-gray-400 uppercase tracking-[0.2em] mb-5">Permission Roles</div>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div class="flex flex-col gap-3 p-5 bg-violet-50 border border-violet-100 rounded-xl">
-                <span
-                    class="inline-flex self-start items-center px-3 py-1 rounded-lg text-[10px] font-black bg-violet-600 text-white uppercase tracking-widest">Super
-                    Admin</span>
-                <span class="text-xs text-violet-700 leading-relaxed font-medium">Full access including delete and team
-                    management. Highest privilege level.</span>
+    <!-- Role Legend Cards -->
+    <div class="grid grid-cols-4 gap-4 mb-8">
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 flex items-center gap-3">
+            <div class="w-9 h-9 bg-indigo-600 rounded-xl flex items-center justify-center shadow-md">
+                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
             </div>
-            <div class="flex flex-col gap-3 p-5 bg-blue-50 border border-blue-100 rounded-xl">
-                <span
-                    class="inline-flex self-start items-center px-3 py-1 rounded-lg text-[10px] font-black bg-blue-600 text-white uppercase tracking-widest">Project
-                    Manager</span>
-                <span class="text-xs text-blue-700 leading-relaxed font-medium">Can manage projects, versions, configs
-                    but cannot delete or manage team.</span>
+            <div>
+                <div class="text-[9px] font-black text-indigo-600 uppercase tracking-widest">Super Admin</div>
+                <div class="text-[10px] text-slate-400 font-medium">Full system access</div>
             </div>
-            <div class="flex flex-col gap-3 p-5 bg-gray-50 border border-gray-100 rounded-xl">
-                <span
-                    class="inline-flex self-start items-center px-3 py-1 rounded-lg text-[10px] font-black bg-gray-700 text-white uppercase tracking-widest">Read
-                    Only</span>
-                <span class="text-xs text-gray-600 leading-relaxed font-medium">View everything but cannot make any
-                    changes to data or settings.</span>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 flex items-center gap-3">
+            <div class="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center shadow-md">
+                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+            </div>
+            <div>
+                <div class="text-[9px] font-black text-blue-600 uppercase tracking-widest">Manager / TL</div>
+                <div class="text-[10px] text-slate-400 font-medium">Full project access</div>
+            </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 flex items-center gap-3">
+            <div class="w-9 h-9 bg-amber-500 rounded-xl flex items-center justify-center shadow-md">
+                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+            </div>
+            <div>
+                <div class="text-[9px] font-black text-amber-600 uppercase tracking-widest">Developer</div>
+                <div class="text-[10px] text-slate-400 font-medium">Granular permissions</div>
+            </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 flex items-center gap-3">
+            <div class="w-9 h-9 bg-slate-100 rounded-xl flex items-center justify-center">
+                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+            </div>
+            <div>
+                <div class="text-[9px] font-black text-slate-600 uppercase tracking-widest">{{ total_count }} Members</div>
+                <div class="text-[10px] text-slate-400 font-medium">Total system accounts</div>
             </div>
         </div>
     </div>
+
+
 
     <!-- Members Table -->
-    <div class="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
-        <div class="px-7 py-4 border-b border-gray-50 flex items-center justify-between">
-            <h2 class="text-[11px] font-black text-gray-900 uppercase tracking-widest">Members</h2>
-            <span class="text-[9px] font-bold text-gray-400 uppercase tracking-widest">{{ team_members|length }}
-                total</span>
+    <div class="bg-white rounded-[2rem] border border-slate-100 shadow-xl shadow-slate-200/50 overflow-hidden">
+        <div class="px-8 py-6 border-b border-slate-50 flex items-center justify-between bg-slate-50/30">
+            <div class="flex items-center gap-3">
+                <div class="w-1.5 h-6 bg-slate-900 rounded-full"></div>
+                <h2 class="text-xs font-black text-slate-900 uppercase tracking-[0.2em]">Personnel Directory</h2>
+                <span class="ml-1 px-2.5 py-1 bg-white border border-slate-200 text-slate-500 rounded-lg text-[9px] font-bold shadow-sm">{{ team_members|length }}</span>
+            </div>
+            <div class="text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                Sorted by Authority & Date
+            </div>
         </div>
         <table class="w-full">
             <thead>
-                <tr class="border-b border-gray-50 bg-gray-50/50">
-                    <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-7 py-4">
-                        Member</th>
-                    <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-6 py-4">
-                        Email</th>
-                    <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-6 py-4">Role
-                    </th>
-                    <th class="text-left text-[9px] font-black text-gray-400 uppercase tracking-[0.15em] px-6 py-4">
-                        Status</th>
-                    <th class="px-6 py-4"></th>
+                <tr class="text-[9px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-50 bg-slate-50/10">
+                    <th class="px-8 py-4 text-left">Member Identity</th>
+                    <th class="px-8 py-4 text-left">Internal Email</th>
+                    <th class="px-8 py-4 text-left">Security Level</th>
+                    <th class="px-8 py-4 text-left">Project Assignments</th>
+                    <th class="px-8 py-4 text-left">Joined Date</th>
+                    <th class="px-8 py-4 text-left">Environment Status</th>
+                    {% if user.is_superuser or user.is_staff %}
+                    <th class="px-8 py-4 text-right">Settings</th>
+                    {% endif %}
                 </tr>
             </thead>
-            <tbody class="divide-y divide-gray-50">
+            <tbody class="divide-y divide-slate-50">
                 {% for m in team_members %}
-                <tr class="hover:bg-gray-50/60 transition-colors group">
-                    <td class="px-7 py-5">
+                <tr class="group hover:bg-slate-50/50 transition-all {% if m.user.is_superuser %}bg-indigo-50/20{% endif %}">
+                    <td class="px-8 py-5">
                         <div class="flex items-center gap-3">
-                            <div class="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-black flex-shrink-0
-                                {% if m.role == 'Super Admin' %}bg-violet-100 text-violet-700
-                                {% elif m.role == 'Project Manager' %}bg-blue-100 text-blue-700
-                                {% else %}bg-gray-100 text-gray-600{% endif %}">
+                            <div class="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-black text-white
+                                {% if m.role_color == 'indigo' %}bg-indigo-600
+                                {% elif m.role_color == 'violet' %}bg-violet-600
+                                {% elif m.role_color == 'blue' %}bg-blue-600
+                                {% elif m.role_color == 'amber' %}bg-amber-500
+                                {% else %}bg-slate-400{% endif %}">
                                 {{ m.initials }}
                             </div>
-                            <span class="text-sm font-bold text-gray-900">{{ m.name }}</span>
+                            <div>
+                                <div class="text-sm font-black text-slate-800">{{ m.name }}</div>
+                                <div class="text-[9px] text-slate-400 font-mono">{{ m.username }}</div>
+                            </div>
                         </div>
                     </td>
-                    <td class="px-6 py-5 text-xs text-gray-500 font-medium">{{ m.email }}</td>
-                    <td class="px-6 py-5">
-                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest border
-                            {% if m.role == 'Super Admin' %}bg-violet-50 text-violet-700 border-violet-100
-                            {% elif m.role == 'Project Manager' %}bg-blue-50 text-blue-700 border-blue-100
-                            {% else %}bg-gray-100 text-gray-600 border-gray-200{% endif %}">
-                            {{ m.role }}
+                    <td class="px-6 py-4 text-xs text-slate-500 font-medium">{{ m.email }}</td>
+                    <td class="px-6 py-4">
+                        <span class="px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest border
+                            {% if m.role_color == 'indigo' %}bg-indigo-50 text-indigo-700 border-indigo-100
+                            {% elif m.role_color == 'violet' %}bg-violet-50 text-violet-700 border-violet-100
+                            {% elif m.role_color == 'blue' %}bg-blue-50 text-blue-700 border-blue-100
+                            {% elif m.role_color == 'amber' %}bg-amber-50 text-amber-700 border-amber-100
+                            {% else %}bg-slate-50 text-slate-500 border-slate-100{% endif %}">
+                            {{ m.system_role }}
                         </span>
                     </td>
-                    <td class="px-6 py-5">{% include 'dashboard/components/badge.html' with status=m.status %}</td>
-                    <td class="px-6 py-5 text-right">
-                        <div
-                            class="flex gap-4 justify-end items-center opacity-0 group-hover:opacity-100 transition-opacity">
-                            <button
-                                class="text-[10px] font-black text-indigo-600 hover:text-indigo-800 uppercase tracking-widest transition-colors">Edit</button>
-                            <button
-                                class="text-[10px] font-black text-red-500 hover:text-red-700 uppercase tracking-widest transition-colors">Deactivate</button>
+                    <td class="px-6 py-4">
+                        <div class="flex flex-wrap gap-1.5">
+                            {% for membership in m.projects %}
+                            <a href="{% url 'project_team' membership.project.slug %}"
+                                class="flex items-center gap-1 px-2 py-1 bg-white border border-slate-200 rounded-lg text-[8px] font-bold text-slate-600 hover:border-indigo-200 hover:text-indigo-600 transition-all">
+                                <span class="w-1.5 h-1.5 rounded-full
+                                    {% if membership.role == 'manager' %}bg-blue-500
+                                    {% elif membership.role == 'team_lead' %}bg-amber-400
+                                    {% else %}bg-slate-300{% endif %}"></span>
+                                {{ membership.project.name }}
+                            </a>
+                            {% empty %}
+                            {% if m.user.is_superuser or m.user.is_staff %}
+                            <span class="text-[9px] text-indigo-400 font-bold">All Projects</span>
+                            {% else %}
+                            <span class="text-[9px] text-slate-300 font-bold">None assigned</span>
+                            {% endif %}
+                            {% endfor %}
                         </div>
                     </td>
+                    <td class="px-6 py-4 text-[10px] text-slate-400 font-mono">{{ m.joined|date:"M d, Y" }}</td>
+                    <td class="px-6 py-4">
+                        <span class="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest
+                            {% if m.is_active %}text-emerald-600{% else %}text-slate-400{% endif %}">
+                            <span class="relative flex h-1.5 w-1.5">
+                                {% if m.is_active %}
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                {% endif %}
+                                <span class="relative inline-flex rounded-full h-1.5 w-1.5 {% if m.is_active %}bg-emerald-500{% else %}bg-slate-300{% endif %}"></span>
+                            </span>
+                            {% if m.is_active %}Active{% else %}Inactive{% endif %}
+                        </span>
+                    </td>
+                    {% if user.is_superuser or user.is_staff %}
+                    <td class="px-6 py-4 text-right">
+                        <a href="{% url 'user_management' %}"
+                            class="w-8 h-8 inline-flex items-center justify-center bg-slate-50 border border-slate-200 rounded-lg text-slate-400 hover:text-indigo-600 hover:border-indigo-200 transition-all"
+                            title="Manage in User Management">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                        </a>
+                    </td>
+                    {% endif %}
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="5" class="px-7 py-20 text-center">
-                        <p class="text-xs font-bold text-gray-300 uppercase tracking-widest">No team members yet</p>
-                    </td>
+                    <td colspan="7" class="py-16 text-center text-[10px] text-slate-300 font-bold uppercase tracking-widest">No team members found</td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
-
 </div>
 {% endblock %}

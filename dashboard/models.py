@@ -15,6 +15,7 @@ class Project(models.Model):
     owner_team = models.CharField(max_length=255, blank=True, null=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='active')
     api_token = models.CharField(max_length=255, unique=True, blank=True, null=True)
+    external_id = models.CharField(max_length=255, blank=True, null=True, help_text="ID in external provider (OpenAI/Anthropic)")
     clients = models.ManyToManyField('Client', related_name='projects', blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -350,6 +351,7 @@ class ProjectUsage(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='usage_stats')
     service = models.CharField(max_length=100) # e.g. OpenAI, Mistral
     total_hits = models.BigIntegerField(default=0)
+    total_cost = models.DecimalField(max_digits=15, decimal_places=6, default=0.00)
     last_hit_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -358,3 +360,316 @@ class ProjectUsage(models.Model):
 
     def __str__(self):
         return f"{self.project.name} - {self.service}: {self.total_hits} hits"
+
+
+class ProviderModelUsage(models.Model):
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='model_usage')
+    service = models.CharField(max_length=100) # e.g. OpenAI, Anthropic
+    model_name = models.CharField(max_length=255) # e.g. claude-3-5-sonnet-20240620
+    date = models.DateField(db_index=True)
+    input_tokens = models.BigIntegerField(default=0)
+    output_tokens = models.BigIntegerField(default=0)
+    cost = models.DecimalField(max_digits=15, decimal_places=6, default=0.00)
+
+    class Meta:
+        unique_together = ('project', 'service', 'model_name', 'date')
+
+    def __str__(self):
+        return f"{self.project.name} - {self.service}: {self.model_name} on {self.date}"
+
+
+class ProjectMember(models.Model):
+    """
+    Production-grade Role-Based Access Control (RBAC) for Project Members.
+    
+    - Manager / Team Lead: Full access to everything in the project.
+    - Developer: Granular permissions granted by admin on invite.
+    """
+    from django.contrib.auth.models import User
+
+    ROLE_CHOICES = [
+        ('manager',   'Manager'),
+        ('team_lead', 'Team Lead'),
+        ('developer', 'Developer'),
+    ]
+
+    project   = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='members')
+    user      = models.ForeignKey('auth.User', on_delete=models.CASCADE, related_name='project_memberships')
+    role      = models.CharField(max_length=20, choices=ROLE_CHOICES, default='developer')
+    invited_by = models.ForeignKey('auth.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='invites_sent')
+    joined_at  = models.DateTimeField(auto_now_add=True)
+
+    # --- Granular Permissions (Developer-only, ignored for Manager/TL) ---
+    can_add_edit_config  = models.BooleanField(default=False, verbose_name='Add / Edit Config Keys')
+    can_view_config      = models.BooleanField(default=True,  verbose_name='View Config Keys (masked)')
+    can_reveal_secrets   = models.BooleanField(default=False, verbose_name='Reveal Secret Values')
+    can_view_hit_counts  = models.BooleanField(default=False, verbose_name='View API Hit Counts')
+    can_view_audit_logs  = models.BooleanField(default=False, verbose_name='View Audit Logs')
+
+    class Meta:
+        unique_together = ('project', 'user')
+        verbose_name = "Project Member"
+        verbose_name_plural = "Project Members"
+
+    def __str__(self):
+        return f"{self.user.get_full_name() or self.user.username} — {self.get_role_display()} @ {self.project.name}"
+
+    # ── Helper: does this member have full access? ─────────────────────────
+    @property
+    def is_privileged(self):
+        """Managers and TLs have full access — no granular checks needed."""
+        return self.role in ('manager', 'team_lead')
+
+    def has_permission(self, perm: str) -> bool:
+        """
+        Check if this member holds a given permission.
+        Privileged roles (Manager, TL) always return True.
+        Developers are checked against their granted flags.
+        """
+        if self.is_privileged:
+            return True
+        return getattr(self, perm, False)
+
+class DailyUsageMetric(models.Model):
+    """
+    Stores historical daily usage for charting and cost analysis.
+    """
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='daily_metrics')
+    service = models.CharField(max_length=100) # e.g. OpenAI, Anthropic
+    date = models.DateField(db_index=True)
+    hits = models.BigIntegerField(default=0)
+    input_tokens = models.BigIntegerField(default=0)
+    output_tokens = models.BigIntegerField(default=0)
+    cost = models.DecimalField(max_digits=15, decimal_places=6, default=0.00)
+    
+    class Meta:
+        unique_together = ('project', 'service', 'date')
+        ordering = ['-date']
+
+    def __str__(self):
+        return f"{self.project.name} - {self.service} ({self.date}): ${self.cost}"
+
+# ==========================================
+# ANTHROPIC ADMIN ANALYTICS MODELS
+# ==========================================
+
+class AnthropicOrganization(models.Model):
+    name = models.CharField(max_length=255, default="Anthropic Org")
+    total_users = models.IntegerField(default=0)
+    total_api_keys = models.IntegerField(default=0)
+    total_workspaces = models.IntegerField(default=0)
+    total_input_tokens = models.BigIntegerField(default=0)
+    total_output_tokens = models.BigIntegerField(default=0)
+    total_web_searches = models.BigIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+class AnthropicUser(models.Model):
+    user_id = models.CharField(max_length=255, unique=True)
+    name = models.CharField(max_length=255, null=True, blank=True)
+    email = models.CharField(max_length=255, null=True, blank=True)
+    role = models.CharField(max_length=100, null=True, blank=True)
+    added_date = models.DateTimeField(null=True, blank=True)
+
+class AnthropicWorkspace(models.Model):
+    workspace_id = models.CharField(max_length=255, unique=True)
+    name = models.CharField(max_length=255)
+    created_at = models.DateTimeField(null=True, blank=True)
+
+class AnthropicAPIKey(models.Model):
+    key_id = models.CharField(max_length=255, unique=True)
+    name = models.CharField(max_length=255)
+    status = models.CharField(max_length=50)
+    created_by = models.ForeignKey(AnthropicUser, on_delete=models.SET_NULL, null=True, blank=True, related_name="api_keys")
+    workspace = models.ForeignKey(AnthropicWorkspace, on_delete=models.SET_NULL, null=True, blank=True, related_name="api_keys")
+    created_at = models.DateTimeField(null=True, blank=True)
+
+class AnthropicUsageAnalytics(models.Model):
+    date = models.DateField()
+    api_key = models.ForeignKey(AnthropicAPIKey, on_delete=models.CASCADE, null=True, blank=True, related_name="usage")
+    model = models.CharField(max_length=255)
+    input_tokens = models.BigIntegerField(default=0)
+    output_tokens = models.BigIntegerField(default=0)
+    cache_read_tokens = models.BigIntegerField(default=0)
+    cache_creation_tokens = models.BigIntegerField(default=0)
+    web_search_requests = models.BigIntegerField(default=0)
+
+    class Meta:
+        unique_together = ('date', 'api_key', 'model')
+
+
+class AnthropicRateLimit(models.Model):
+    """Stores org-level rate limits fetched from /organizations/rate_limits."""
+    model_tier = models.CharField(max_length=255, unique=True, help_text="e.g. claude-opus-4-5")
+    requests_per_minute = models.IntegerField(default=0)
+    tokens_per_minute = models.BigIntegerField(default=0)
+    tokens_per_day = models.BigIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.model_tier}: {self.requests_per_minute} RPM / {self.tokens_per_minute} TPM"
+
+
+class AnthropicCostReport(models.Model):
+    """Stores ACTUAL billing cost from /organizations/cost_report (real $, not estimated)."""
+    period_start = models.DateField()
+    period_end = models.DateField()
+    model = models.CharField(max_length=255)
+    input_tokens = models.BigIntegerField(default=0)
+    output_tokens = models.BigIntegerField(default=0)
+    cache_read_tokens = models.BigIntegerField(default=0)
+    cache_write_tokens = models.BigIntegerField(default=0)
+    actual_cost = models.DecimalField(max_digits=15, decimal_places=6, default=0)
+    currency = models.CharField(max_length=10, default='USD')
+    synced_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('period_start', 'period_end', 'model')
+        ordering = ['-period_start']
+
+    def __str__(self):
+        return f"{self.period_start}→{self.period_end} | {self.model} | ${self.actual_cost}"
+
+
+class AnthropicClaudeCodeUsage(models.Model):
+    """Stores Claude Code specific usage from /organizations/usage_report/claude_code."""
+    date = models.DateField()
+    api_key = models.ForeignKey(
+        AnthropicAPIKey, on_delete=models.CASCADE,
+        null=True, blank=True, related_name='claude_code_usage'
+    )
+    model = models.CharField(max_length=255)
+    input_tokens = models.BigIntegerField(default=0)
+    output_tokens = models.BigIntegerField(default=0)
+    cache_read_tokens = models.BigIntegerField(default=0)
+    cache_creation_tokens = models.BigIntegerField(default=0)
+
+    class Meta:
+        unique_together = ('date', 'api_key', 'model')
+        ordering = ['-date']
+
+    def __str__(self):
+        return f"CC | {self.date} | {self.model}"
+
+
+# ==========================================
+# COST & ALERT SYSTEM MODELS
+# ==========================================
+
+class ModelPricing(models.Model):
+    """Stores Anthropic published pricing per model family."""
+    model_family = models.CharField(max_length=100, unique=True, help_text="e.g. claude-opus-4, claude-sonnet-4, claude-haiku-4")
+    input_per_million = models.DecimalField(max_digits=10, decimal_places=4)
+    output_per_million = models.DecimalField(max_digits=10, decimal_places=4)
+    cache_write_per_million = models.DecimalField(max_digits=10, decimal_places=4, default=0)
+    cache_read_per_million = models.DecimalField(max_digits=10, decimal_places=4, default=0)
+    web_search_per_request = models.DecimalField(max_digits=10, decimal_places=6, default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.model_family} (${self.input_per_million}/${self.output_per_million} per M)"
+
+
+class DailyCostSummary(models.Model):
+    """Stores calculated daily cost per model per API key."""
+    date = models.DateField(db_index=True)
+    model = models.CharField(max_length=255)
+    api_key = models.ForeignKey(AnthropicAPIKey, on_delete=models.SET_NULL, null=True, blank=True, related_name='daily_costs')
+    input_tokens = models.BigIntegerField(default=0)
+    output_tokens = models.BigIntegerField(default=0)
+    cache_read_tokens = models.BigIntegerField(default=0)
+    cache_write_tokens = models.BigIntegerField(default=0)
+    web_searches = models.BigIntegerField(default=0)
+    input_cost = models.DecimalField(max_digits=15, decimal_places=6, default=0)
+    output_cost = models.DecimalField(max_digits=15, decimal_places=6, default=0)
+    cache_read_cost = models.DecimalField(max_digits=15, decimal_places=6, default=0)
+    cache_write_cost = models.DecimalField(max_digits=15, decimal_places=6, default=0)
+    web_search_cost = models.DecimalField(max_digits=15, decimal_places=6, default=0)
+    total_cost = models.DecimalField(max_digits=15, decimal_places=6, default=0)
+
+    class Meta:
+        unique_together = ('date', 'model', 'api_key')
+        ordering = ['-date']
+
+    def __str__(self):
+        return f"{self.date} | {self.model} | ${self.total_cost}"
+
+
+class ApiKeyCostSummary(models.Model):
+    """Monthly rollup cost per API key."""
+    year_month = models.CharField(max_length=7, db_index=True, help_text="e.g. 2026-05")
+    api_key = models.ForeignKey(AnthropicAPIKey, on_delete=models.SET_NULL, null=True, blank=True, related_name='monthly_costs')
+    api_key_name = models.CharField(max_length=255, default='Unknown')
+    total_input_tokens = models.BigIntegerField(default=0)
+    total_output_tokens = models.BigIntegerField(default=0)
+    total_cost = models.DecimalField(max_digits=15, decimal_places=6, default=0)
+
+    class Meta:
+        unique_together = ('year_month', 'api_key')
+        ordering = ['-year_month', '-total_cost']
+
+    def __str__(self):
+        return f"{self.year_month} | {self.api_key_name} | ${self.total_cost}"
+
+
+class ProviderSubscription(models.Model):
+    """Manually configured budget/subscription info per provider."""
+    PROVIDER_CHOICES = [
+        ('anthropic', 'Anthropic'),
+        ('openai', 'OpenAI'),
+        ('mistral', 'Mistral AI'),
+    ]
+    provider_name = models.CharField(max_length=50, choices=PROVIDER_CHOICES)
+    subscription_label = models.CharField(max_length=100, default="Primary", help_text="e.g. 'Development', 'Production Org'")
+    monthly_budget = models.DecimalField(max_digits=12, decimal_places=2, help_text="USD monthly budget limit")
+    
+    class Meta:
+        unique_together = ('provider_name', 'subscription_label')
+    renewal_date = models.DateField(help_text="Next billing renewal date (admin-entered)", null=True, blank=True)
+    warning_threshold_percent = models.IntegerField(default=80, help_text="% budget usage to trigger warning alert")
+    critical_threshold_percent = models.IntegerField(default=95, help_text="% budget usage to trigger critical alert")
+    alert_email = models.EmailField(help_text="Email address to receive alerts")
+    is_active = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.get_provider_name_display()} — ${self.monthly_budget}/mo"
+
+    @property
+    def days_until_renewal(self):
+        if not self.renewal_date:
+            return None
+        from django.utils import timezone
+        delta = self.renewal_date - timezone.now().date()
+        return delta.days
+
+
+class UsageAlert(models.Model):
+    """Records every alert fired by the alert system."""
+    SEVERITY_CHOICES = [
+        ('info', 'Info'),
+        ('warning', 'Warning'),
+        ('critical', 'Critical'),
+    ]
+    ALERT_TYPE_CHOICES = [
+        ('budget_warning', 'Budget Warning'),
+        ('budget_critical', 'Budget Critical'),
+        ('budget_exceeded', 'Budget Exceeded'),
+        ('renewal_reminder', 'Renewal Reminder'),
+        ('usage_spike', 'Usage Spike'),
+        ('opus_heavy_usage', 'Heavy Opus Usage'),
+        ('key_abuse', 'API Key Abuse'),
+    ]
+    alert_type = models.CharField(max_length=50, choices=ALERT_TYPE_CHOICES)
+    severity = models.CharField(max_length=20, choices=SEVERITY_CHOICES, default='warning')
+    title = models.CharField(max_length=255)
+    message = models.TextField()
+    provider = models.CharField(max_length=50, default='anthropic')
+    email_sent = models.BooleanField(default=False)
+    email_sent_to = models.EmailField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"[{self.severity.upper()}] {self.title} — {self.created_at:%Y-%m-%d %H:%M}"

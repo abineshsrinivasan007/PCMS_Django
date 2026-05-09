@@ -27,7 +27,7 @@ urlpatterns = [
     path('versions/<int:pk>/set-primary/', views.set_primary_version, name='set_primary_version'),
     path('versions/<int:pk>/clone/', views.clone_version, name='clone_version'),
     path('versions/compare/', views.compare_versions, name='compare_versions'),
-    path('projects/<slug:slug>/compare/', views.compare_versions, name='compare_selection'),
+    path('projects/<path:slug>/compare/', views.compare_versions, name='compare_selection'),
     path('versions/<int:pk>/delete/', views.delete_version, name='delete_version'),
     path('api-keys/add/', views.add_api_key, name='add_api_key'),
     path('configs/add/', views.add_config, name='add_config'),
@@ -35,15 +35,24 @@ urlpatterns = [
     path('clients/<int:pk>/delete/', views.delete_client, name='delete_client'),
     path('api/v1/config/', views.fetch_config_api, name='fetch_config_api'),
     path('api/v1/log-api-hit/', views.log_api_key_usage, name='log_api_key_usage'),
-    path('projects/<slug:slug>/', views.ProjectDetailView.as_view(), name='project_detail'),
-    path('projects/<slug:slug>/activity/', views.project_activity, name='project_activity'),
+    # ── RBAC: Project Member Management ───────────────────────────────────
+    path('projects/<path:slug>/members/', views.project_team, name='project_team'),
+    path('projects/<path:slug>/members/add/', views.invite_project_member, name='invite_project_member'),
+    path('projects/<path:slug>/members/<int:member_pk>/update/', views.update_member_permissions, name='update_member_permissions'),
+    path('projects/<path:slug>/members/<int:member_pk>/remove/', views.remove_project_member, name='remove_project_member'),
+
+    path('projects/<path:slug>/', views.ProjectDetailView.as_view(), name='project_detail'),
+    path('projects/<path:slug>/activity/', views.project_activity, name='project_activity'),
     path('versions/<int:pk>/', views.VersionDetailView.as_view(), name='version_detail'),
     path('clients/', views.ClientListView.as_view(), name='clients'),
     path('clients/<int:pk>/', views.ClientDetailView.as_view(), name='client_detail'),
     path('api-keys/', views.ApiKeysListView.as_view(), name='api_keys'),
     path('hit-count/', views.HitCountView.as_view(), name='hit_count'),
     path('hit-count/reset/', views.reset_hit_counts, name='reset_hit_counts'),
-    path('analytics/', views.AnalyticsView.as_view(), name='analytics'),
+    path('analytics/', views.BillingAnalyticsView.as_view(), name='analytics'),
+    path('billing/', views.BillingHubView.as_view(), name='billing_hub'),
+    path('billing/connect/', views.ProviderIntegrationView.as_view(), name='connect_provider'),
+    path('anthropic/', views.AnthropicAnalyticsView.as_view(), name='anthropic_analytics'),
     path('audit-logs/', views.AuditLogsListView.as_view(), name='audit_logs'),
     path('team/', views.TeamListView.as_view(), name='team'),
     path('templates/', views.ConfigTemplateListView.as_view(), name='manage_templates'),
@@ -57,6 +66,14 @@ urlpatterns = [
     path('credentials/<int:pk>/delete/', views.delete_site_credential, name='delete_site_credential'),
     path('api-keys/<int:pk>/manage-projects/', views.manage_api_key_projects, name='manage_api_key_projects'),
     path('api-keys/link-to-project/', views.link_api_keys_to_project, name='link_api_keys_to_project'),
+    
+
+    # ── User Account Management (Admin only) ──────────────────────────
+    path('users/', views.user_management, name='user_management'),
+    path('users/create/', views.create_user_account, name='create_user_account'),
+    path('users/<int:user_pk>/delete/', views.delete_user_account, name='delete_user_account'),
+    path('users/<int:user_pk>/reset-password/', views.reset_user_password, name='reset_user_password'),
+    path('users/<int:user_pk>/assign-project/', views.assign_user_to_project, name='assign_user_to_project'),
     
     # Standard Login/Logout
     path('login/', auth_views.LoginView.as_view(template_name='dashboard/login.html', redirect_authenticated_user=True), name='login-alias'),

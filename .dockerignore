@@ -1,0 +1,17 @@
+.git
+.gitignore
+venv/
+node_modules/
+__pycache__/
+*.pyc
+.env
+.dockerignore
+Dockerfile
+docker-compose.yml
+staticfiles/
+db.sqlite3
+.coverage
+htmlcov/
+.pytest_cache/
+.vscode/
+.idea/

@@ -1,0 +1,254 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Claude Analytics | ConfigHub{% endblock %}
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+{% block content %}
+<div class="min-h-screen bg-[#f4f6f9] p-7">
+
+  <!-- Header -->
+  <div class="flex items-center justify-between mb-7">
+    <div>
+      <h1 class="text-lg font-black text-gray-900 tracking-tight">Claude Analytics</h1>
+      <p class="text-[10px] text-gray-400 font-medium mt-0.5">Live data · Lumina Datamatics Ltd · Anthropic Admin API</p>
+    </div>
+    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-600 border border-emerald-100 uppercase tracking-widest">
+      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Live
+    </span>
+  </div>
+
+  <!-- ── Section A: Core Usage Metrics ────────────────────────────────── -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    <!-- Token IN -->
+    <div class="bg-white rounded-2xl px-6 py-5 flex items-center justify-between shadow-sm border border-gray-100">
+      <div>
+        <div class="text-[9px] font-black text-[#10a37f] uppercase tracking-[0.18em] mb-1">Tokens In (Input)</div>
+        <div class="text-2xl font-black text-gray-900">{{ total_in|default:0|floatformat:0 }}</div>
+        <div class="text-[10px] text-gray-400 mt-1">Total prompt usage</div>
+      </div>
+      <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-500">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/></svg>
+      </div>
+    </div>
+    <!-- Token OUT -->
+    <div class="bg-white rounded-2xl px-6 py-5 flex items-center justify-between shadow-sm border border-gray-100">
+      <div>
+        <div class="text-[9px] font-black text-violet-500 uppercase tracking-[0.18em] mb-1">Tokens Out (Response)</div>
+        <div class="text-2xl font-black text-gray-900">{{ total_out|default:0|floatformat:0 }}</div>
+        <div class="text-[10px] text-gray-400 mt-1">Total generated text</div>
+      </div>
+      <div class="w-10 h-10 rounded-xl bg-violet-50 border border-violet-100 flex items-center justify-center text-violet-500">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg>
+      </div>
+    </div>
+    <!-- Cache Tokens -->
+    <div class="bg-white rounded-2xl px-6 py-5 flex items-center justify-between shadow-sm border border-gray-100">
+      <div>
+        <div class="text-[9px] font-black text-gray-400 uppercase tracking-[0.18em] mb-1">Cache Tokens (Savings)</div>
+        <div class="text-2xl font-black text-gray-400">{{ total_cache|default:0|floatformat:0 }}</div>
+        <div class="text-[10px] text-gray-400 mt-1">90% cheaper context</div>
+      </div>
+      <div class="w-10 h-10 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-center text-gray-400">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/></svg>
+      </div>
+    </div>
+    <!-- Total Actual Spend -->
+    <div class="bg-white rounded-2xl px-6 py-5 flex items-center justify-between shadow-sm border border-gray-100">
+      <div>
+        <div class="text-[9px] font-black text-amber-500 uppercase tracking-[0.18em] mb-1">Total AI Usage Spend</div>
+        <div class="text-2xl font-black text-gray-900">${{ total_usage_spend|floatformat:2 }}</div>
+        <div class="text-[10px] font-medium mt-1 text-gray-400">Verified API usage (Last 30 Days)</div>
+      </div>
+      <div class="w-10 h-10 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-500">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="mb-6"></div>
+
+  <!-- ── Charts Row ────────────────────────────────────────────────────── -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
+    <div class="lg:col-span-8 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      <div class="px-7 pt-6 pb-4 flex items-center justify-between border-b border-gray-50">
+        <div><h2 class="text-sm font-black text-gray-900">Daily Token Usage</h2><p class="text-[10px] text-gray-400 mt-0.5">Input vs Output — last 30 days</p></div>
+        <div class="flex gap-4 text-[10px] font-black text-gray-400 uppercase">
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>Input</span>
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-violet-400"></span>Output</span>
+        </div>
+      </div>
+      <div class="px-7 py-6"><div class="relative h-64"><canvas id="dailyChart"></canvas></div></div>
+    </div>
+    <div class="lg:col-span-4 bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      <div class="px-7 pt-6 pb-4 border-b border-gray-50"><h2 class="text-sm font-black text-gray-900">Cost by Model</h2><p class="text-[10px] text-gray-400 mt-0.5">Derived from live token usage</p></div>
+      <div class="px-7 py-6 flex flex-col items-center">
+        <div class="relative h-44 w-44"><canvas id="costChart"></canvas></div>
+        <div class="mt-4 w-full space-y-2" id="costLegend"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Section C: Cost Breakdown Tables ─────────────────────────────── -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    <!-- Per-Model Cost -->
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      <div class="px-7 py-4 border-b border-gray-50"><h2 class="text-[11px] font-black text-gray-900 uppercase tracking-widest">Cost by Model</h2></div>
+      <table class="w-full text-left text-sm">
+        <thead><tr class="border-b border-gray-50">
+          <th class="px-6 py-3 text-[9px] font-black text-gray-400 uppercase tracking-widest">Model</th>
+          <th class="px-6 py-3 text-[9px] font-black text-gray-400 uppercase tracking-widest text-right">Tokens</th>
+          <th class="px-6 py-3 text-[9px] font-black text-gray-400 uppercase tracking-widest text-right">Cost</th>
+        </tr></thead>
+        <tbody class="divide-y divide-gray-50">
+          {% for m in cost_by_model %}
+          <tr class="hover:bg-gray-50/60">
+            <td class="px-6 py-3.5"><div class="text-[11px] font-black text-gray-900 truncate max-w-[160px]">{{ m.model }}</div><div class="text-[9px] text-gray-400">Anthropic</div></td>
+            <td class="px-6 py-3.5 text-right text-[11px] font-black text-gray-600 tabular-nums">{{ m.total_in|default:0 }} in / {{ m.total_out|default:0 }} out</td>
+            <td class="px-6 py-3.5 text-right"><span class="inline-flex px-2 py-0.5 rounded-lg text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-100">${{ m.total_cost|floatformat:4 }}</span></td>
+          </tr>
+          {% empty %}<tr><td colspan="3" class="px-6 py-8 text-center text-[11px] text-gray-400">Run <code class="bg-gray-100 px-1 rounded">sync_and_alert</code> to see cost data.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <!-- Per-Key Cost -->
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      <div class="px-7 py-4 border-b border-gray-50"><h2 class="text-[11px] font-black text-gray-900 uppercase tracking-widest">Cost by API Key (This Month)</h2></div>
+      <table class="w-full text-left text-sm">
+        <thead><tr class="border-b border-gray-50">
+          <th class="px-6 py-3 text-[9px] font-black text-gray-400 uppercase tracking-widest">Key</th>
+          <th class="px-6 py-3 text-[9px] font-black text-gray-400 uppercase tracking-widest text-right">Output</th>
+          <th class="px-6 py-3 text-[9px] font-black text-gray-400 uppercase tracking-widest text-right">Cost</th>
+        </tr></thead>
+        <tbody class="divide-y divide-gray-50">
+          {% for k in key_costs %}
+          <tr class="hover:bg-gray-50/60">
+            <td class="px-6 py-3.5"><div class="text-[11px] font-black text-gray-900">{{ k.api_key_name }}</div></td>
+            <td class="px-6 py-3.5 text-right text-[11px] font-black text-gray-600 tabular-nums">{{ k.total_output_tokens }}</td>
+            <td class="px-6 py-3.5 text-right"><span class="inline-flex px-2 py-0.5 rounded-lg text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-100">${{ k.total_cost|floatformat:4 }}</span></td>
+          </tr>
+          {% empty %}<tr><td colspan="3" class="px-6 py-8 text-center text-[11px] text-gray-400">No key cost data yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+
+
+  <!-- ── Section E: Rate Limits ──────────────────────────────────────────── -->
+  {% if rate_limits %}
+  <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mb-6">
+    <div class="px-7 py-4 border-b border-gray-50">
+      <h2 class="text-[11px] font-black text-gray-900 uppercase tracking-widest">Org Rate Limits</h2>
+      <p class="text-[9px] text-gray-400 mt-0.5">Live from /organizations/rate_limits — per model tier</p>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead><tr class="border-b border-gray-50">
+          <th class="px-6 py-3 text-[9px] font-black text-gray-400 uppercase tracking-widest">Model Tier</th>
+          <th class="px-6 py-3 text-[9px] font-black text-gray-400 uppercase tracking-widest text-right">RPM</th>
+          <th class="px-6 py-3 text-[9px] font-black text-gray-400 uppercase tracking-widest text-right">Input TPM</th>
+          <th class="px-6 py-3 text-[9px] font-black text-gray-400 uppercase tracking-widest text-right">Output TPM</th>
+          <th class="px-6 py-3 text-[9px] font-black text-gray-400 uppercase tracking-widest text-right">Updated</th>
+        </tr></thead>
+        <tbody class="divide-y divide-gray-50">
+          {% for rl in rate_limits %}
+          <tr class="hover:bg-gray-50/60">
+            <td class="px-6 py-3.5"><div class="text-[11px] font-black text-gray-900">{{ rl.model_tier }}</div></td>
+            <td class="px-6 py-3.5 text-right"><span class="text-[11px] font-black text-indigo-600 tabular-nums">{{ rl.requests_per_minute|default:"—" }}</span></td>
+            <td class="px-6 py-3.5 text-right"><span class="text-[11px] font-black text-violet-600 tabular-nums">{{ rl.tokens_per_minute|default:"—" }}</span></td>
+            <td class="px-6 py-3.5 text-right"><span class="text-[11px] font-black text-gray-600 tabular-nums">{{ rl.tokens_per_day|default:"—" }}</span></td>
+            <td class="px-6 py-3.5 text-right text-[9px] text-gray-400">{{ rl.updated_at|date:"M d, H:i" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+
+
+
+
+  <!-- ── Section H: Alert Feed ─────────────────────────────────────────── -->
+  <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden mb-6">
+    <div class="px-7 py-4 border-b border-gray-50 flex items-center justify-between">
+      <h2 class="text-[11px] font-black text-gray-900 uppercase tracking-widest">Alert Activity Feed</h2>
+      <span class="text-[9px] font-black text-gray-400 uppercase">Last 20</span>
+    </div>
+    <div class="divide-y divide-gray-50 max-h-72 overflow-y-auto">
+      {% for a in alerts %}
+      <div class="px-7 py-3 flex items-start gap-4 hover:bg-gray-50/60">
+        <div class="mt-0.5 w-2 h-2 rounded-full shrink-0 {% if a.severity == 'critical' %}bg-red-500{% elif a.severity == 'warning' %}bg-amber-400{% else %}bg-indigo-400{% endif %}"></div>
+        <div class="flex-1 min-w-0">
+          <div class="text-[11px] font-black text-gray-900">{{ a.title }}</div>
+          <div class="text-[10px] text-gray-500 truncate">{{ a.message|truncatechars:90 }}</div>
+        </div>
+        <div class="shrink-0 text-right">
+          <span class="inline-flex px-2 py-0.5 rounded-full text-[9px] font-black uppercase {% if a.severity == 'critical' %}bg-red-50 text-red-600 border border-red-100{% elif a.severity == 'warning' %}bg-amber-50 text-amber-600 border border-amber-100{% else %}bg-indigo-50 text-indigo-600 border border-indigo-100{% endif %}">{{ a.severity }}</span>
+          <div class="text-[9px] text-gray-400 mt-0.5">{{ a.created_at|date:"M d, H:i" }}</div>
+        </div>
+      </div>
+      {% empty %}
+      <div class="px-7 py-8 text-center text-[11px] text-gray-400">No alerts fired yet. System is healthy.</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- API Keys & Team -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      <div class="px-7 py-4 border-b border-gray-50"><h2 class="text-[11px] font-black text-gray-900 uppercase tracking-widest">API Key Governance</h2></div>
+      <div class="divide-y divide-gray-50 max-h-64 overflow-y-auto">
+        {% for key in api_keys %}
+        <div class="px-7 py-3 flex items-center justify-between hover:bg-gray-50/60">
+          <div class="flex items-center gap-3">
+            <div class="w-7 h-7 rounded-lg {% if key.status == 'active' %}bg-emerald-50 border border-emerald-100 text-emerald-500{% else %}bg-gray-100 border border-gray-200 text-gray-400{% endif %} flex items-center justify-center shrink-0">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+            </div>
+            <div><div class="text-[11px] font-black text-gray-900">{{ key.name }}</div><div class="text-[9px] text-gray-400 font-mono">{{ key.key_id|slice:":18" }}…</div></div>
+          </div>
+          {% if key.status == 'active' %}<span class="text-[9px] font-black bg-emerald-50 text-emerald-600 border border-emerald-100 px-2 py-0.5 rounded-full uppercase">Active</span>
+          {% else %}<span class="text-[9px] font-black bg-gray-100 text-gray-500 border border-gray-200 px-2 py-0.5 rounded-full uppercase">Archived</span>{% endif %}
+        </div>
+        {% empty %}<div class="px-7 py-6 text-center text-[11px] text-gray-400">No keys found.</div>{% endfor %}
+      </div>
+    </div>
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+      <div class="px-7 py-4 border-b border-gray-50"><h2 class="text-[11px] font-black text-gray-900 uppercase tracking-widest">Team Members</h2></div>
+      <div class="divide-y divide-gray-50 max-h-64 overflow-y-auto">
+        {% for user in users %}
+        <div class="px-7 py-3 flex items-center justify-between hover:bg-gray-50/60">
+          <div class="flex items-center gap-3">
+            <div class="w-7 h-7 rounded-full bg-indigo-100 border border-indigo-200 flex items-center justify-center text-[10px] font-black text-indigo-600 shrink-0">{{ user.name|first|default:"?" }}</div>
+            <div><div class="text-[11px] font-black text-gray-900">{{ user.name|default:"—" }}</div><div class="text-[9px] text-gray-400">{{ user.email|default:"—" }}</div></div>
+          </div>
+          <span class="text-[9px] font-black bg-indigo-50 text-indigo-600 border border-indigo-100 px-2 py-0.5 rounded-full capitalize">{{ user.role|default:"member" }}</span>
+        </div>
+        {% empty %}<div class="px-7 py-6 text-center text-[11px] text-gray-400">No members found.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const dailyLabels=[{% for d in daily_trends %}"{{ d.date|date:'M d' }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+const dailyIn=[{% for d in daily_trends %}{{ d.total_in|default:0 }}{% if not forloop.last %},{% endif %}{% endfor %}];
+const dailyOut=[{% for d in daily_trends %}{{ d.total_out|default:0 }}{% if not forloop.last %},{% endif %}{% endfor %}];
+new Chart(document.getElementById('dailyChart'),{type:'line',data:{labels:dailyLabels,datasets:[{label:'Input',data:dailyIn,borderColor:'#6366f1',backgroundColor:'rgba(99,102,241,0.08)',borderWidth:2,tension:0.4,fill:true,pointRadius:3,pointHoverRadius:6,pointBackgroundColor:'#6366f1'},{label:'Output',data:dailyOut,borderColor:'#a78bfa',backgroundColor:'rgba(167,139,250,0.06)',borderWidth:2,tension:0.4,fill:true,pointRadius:3,pointHoverRadius:6,pointBackgroundColor:'#a78bfa'}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{backgroundColor:'#1f2937',titleColor:'#9ca3af',bodyColor:'#f9fafb',padding:12,cornerRadius:10}},scales:{x:{grid:{display:false},ticks:{font:{size:9,weight:'700'},color:'#9ca3af'}},y:{grid:{color:'#f3f4f6'},ticks:{font:{size:9,weight:'700'},color:'#9ca3af'}}}}});
+
+const costLabels=[{% for m in cost_by_model %}"{{ m.model|truncatechars:20 }}"{% if not forloop.last %},{% endif %}{% endfor %}];
+const costData=[{% for m in cost_by_model %}{{ m.total_cost|default:0 }}{% if not forloop.last %},{% endif %}{% endfor %}];
+const palette=['#6366f1','#a78bfa','#34d399','#fbbf24','#f87171','#38bdf8'];
+if(costLabels.length>0&&costData.some(v=>v>0)){
+  new Chart(document.getElementById('costChart'),{type:'doughnut',data:{labels:costLabels,datasets:[{data:costData,backgroundColor:palette,borderWidth:0,hoverOffset:6}]},options:{responsive:true,maintainAspectRatio:false,cutout:'70%',plugins:{legend:{display:false},tooltip:{backgroundColor:'#1f2937',titleColor:'#9ca3af',bodyColor:'#f9fafb',padding:10,cornerRadius:8}}}});
+  const leg=document.getElementById('costLegend');
+  const total=costData.reduce((a,b)=>a+b,0);
+  costLabels.forEach((l,i)=>{const pct=total>0?((costData[i]/total)*100).toFixed(1):0;leg.innerHTML+=`<div class="flex items-center justify-between"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full" style="background:${palette[i%palette.length]}"></span><span class="text-[10px] font-black text-gray-600 truncate max-w-[130px]">${l}</span></div><span class="text-[10px] font-black text-gray-400">${pct}%</span></div>`;});
+}else{document.getElementById('costChart').closest('.flex').innerHTML='<p class="text-center text-[11px] text-gray-400 py-8">No cost data yet.</p>';}
+</script>
+{% endblock %}

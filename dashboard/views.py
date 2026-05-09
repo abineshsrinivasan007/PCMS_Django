@@ -2,7 +2,13 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.urls import reverse
 from django.db import IntegrityError
 from django.views.generic import ListView, DetailView, TemplateView
-from .models import Project, Version, ApiKey, Config, Client, AuditLog, ConfigTemplate, SiteCredential
+from .models import (
+    Project, Version, ApiKey, Config, Client, AuditLog, ConfigTemplate, SiteCredential, ProjectMember,
+    AnthropicOrganization, AnthropicUser, AnthropicWorkspace, AnthropicAPIKey, 
+    AnthropicUsageAnalytics, AnthropicRateLimit, DailyCostSummary, ApiKeyCostSummary, 
+    ProviderSubscription, UsageAlert
+)
+from .permissions import user_can, get_user_projects, is_admin
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
@@ -28,7 +34,8 @@ class DashboardView(LoginRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        projects = Project.objects.all()
+        # RBAC: admins see all projects; others only see their assigned ones
+        projects = get_user_projects(self.request.user)
         clients = Client.objects.all()
         api_keys = ApiKey.objects.all()
         
@@ -125,7 +132,8 @@ class ProjectListView(LoginRequiredMixin, ListView):
     context_object_name = 'projects'
 
     def get_queryset(self):
-        queryset = Project.objects.all()
+        # RBAC: filter projects to only those the user is a member of
+        queryset = get_user_projects(self.request.user)
         q = self.request.GET.get('q')
         status = self.request.GET.get('status')
         
@@ -170,6 +178,29 @@ class ProjectDetailView(LoginRequiredMixin, DetailView):
         # Calculate Resource Density
         versions_count = context['versions'].count()
         context['resource_density'] = round(project.api_key_count / versions_count, 1) if versions_count > 0 else 0
+
+        # ── RBAC: Team members & current user's role ───────────────────────
+        from django.contrib.auth.models import User
+        context['project_members'] = ProjectMember.objects.filter(project=project).select_related('user', 'invited_by').order_by('role', 'joined_at')
+        context['all_users'] = User.objects.exclude(
+            id__in=ProjectMember.objects.filter(project=project).values_list('user_id', flat=True)
+        ).order_by('username')
+
+        # Current user's role for template guards
+        user = self.request.user
+        if user.is_superuser or user.is_staff:
+            context['my_role'] = 'admin'
+        else:
+            my_membership = ProjectMember.objects.filter(user=user, project=project).first()
+            context['my_role'] = my_membership.role if my_membership else None
+
+        # ── Granular permission flags passed to template ───────────────────
+        context['can_add_edit_config']  = user_can(user, project, 'can_add_edit_config')
+        context['can_view_config']      = user_can(user, project, 'can_view_config')
+        context['can_reveal_secrets']   = user_can(user, project, 'can_reveal_secrets')
+        context['can_view_hit_counts']  = user_can(user, project, 'can_view_hit_counts')
+        context['can_view_audit_logs']  = user_can(user, project, 'can_view_audit_logs')
+        context['has_full_access']      = user_can(user, project, 'full_access')
         
         return context
 
@@ -411,33 +442,33 @@ def reset_hit_counts(request):
     messages.success(request, "Global API hit statistics have been reset successfully.")
     return redirect('hit_count')
 
-class AnalyticsView(LoginRequiredMixin, TemplateView):
-    template_name = 'dashboard/analytics.html'
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        # Reuse the analytics data from DashboardView or expand it
-        context['analytics_daily'] = [
-            {'day': 'Mon', 'requests': 1240, 'label': '1.2k', 'height': 60},
-            {'day': 'Tue', 'requests': 1850, 'label': '1.8k', 'height': 85},
-            {'day': 'Wed', 'requests': 1620, 'label': '1.6k', 'height': 75},
-            {'day': 'Thu', 'requests': 2100, 'label': '2.1k', 'height': 95},
-            {'day': 'Fri', 'requests': 1980, 'label': '1.9k', 'height': 90},
-            {'day': 'Sat', 'requests': 800, 'label': '0.8k', 'height': 40},
-            {'day': 'Sun', 'requests': 560, 'label': '0.5k', 'height': 30},
-        ]
-        context['analytics_by_client'] = []
-        for c in Client.objects.all():
-            pct = 0
-            if c.request_limit:
-                pct = (c.requests_used / c.request_limit) * 100
-            context['analytics_by_client'].append({
-                'name': c.name,
-                'requests': c.requests_used,
-                'limit': c.request_limit,
-                'percent': pct
-            })
-        return context
+# class AnalyticsView(LoginRequiredMixin, TemplateView):
+#     template_name = 'dashboard/analytics.html'
+# 
+#     def get_context_data(self, **kwargs):
+#         context = super().get_context_data(**kwargs)
+#         # Reuse the analytics data from DashboardView or expand it
+#         context['analytics_daily'] = [
+#             {'day': 'Mon', 'requests': 1240, 'label': '1.2k', 'height': 60},
+#             {'day': 'Tue', 'requests': 1850, 'label': '1.8k', 'height': 85},
+#             {'day': 'Wed', 'requests': 1620, 'label': '1.6k', 'height': 75},
+#             {'day': 'Thu', 'requests': 2100, 'label': '2.1k', 'height': 95},
+#             {'day': 'Fri', 'requests': 1980, 'label': '1.9k', 'height': 90},
+#             {'day': 'Sat', 'requests': 800, 'label': '0.8k', 'height': 40},
+#             {'day': 'Sun', 'requests': 560, 'label': '0.5k', 'height': 30},
+#         ]
+#         context['analytics_by_client'] = []
+#         for c in Client.objects.all():
+#             pct = 0
+#             if c.request_limit:
+#                 pct = (c.requests_used / c.request_limit) * 100
+#             context['analytics_by_client'].append({
+#                 'name': c.name,
+#                 'requests': c.requests_used,
+#                 'limit': c.request_limit,
+#                 'percent': pct
+#             })
+#         return context
 
 class AuditLogsListView(LoginRequiredMixin, ListView):
     model = AuditLog
@@ -491,17 +522,72 @@ class TeamListView(LoginRequiredMixin, TemplateView):
     template_name = 'dashboard/team.html'
 
     def get_context_data(self, **kwargs):
+        from django.contrib.auth.models import User
         context = super().get_context_data(**kwargs)
-        context['team_members'] = [
-            { 'id': 1, 'name': 'abc.', 'email': 'abc@company.com', 'role': 'Super Admin', 'status': 'active', 'initials': 'SK' },
-            { 'id': 2, 'name': 'J M.', 'email': 'ab@company.com', 'role': 'Project Manager', 'status': 'active', 'initials': 'JM' },
-            { 'id': 3, 'name': 'P R.', 'email': 'pr@company.com', 'role': 'Read Only', 'status': 'active', 'initials': 'PR' },
-        ]
+
+        # Real users from the database with their project memberships
+        # Sorting: Superusers first, then Staff, then by join date
+        users = User.objects.all().prefetch_related(
+            'project_memberships__project'
+        ).order_by('-is_superuser', '-is_staff', 'date_joined')
+
+        team_members = []
+        for u in users:
+            memberships = u.project_memberships.all()
+
+            if u.is_superuser:
+                system_role = 'Super Admin'
+                role_color  = 'indigo'
+            elif u.is_staff:
+                system_role = 'Admin / Staff'
+                role_color  = 'violet'
+            elif memberships.exists():
+                # Use the highest role across all project memberships
+                roles = [m.role for m in memberships]
+                if 'manager' in roles:
+                    system_role = 'Manager'
+                    role_color  = 'blue'
+                elif 'team_lead' in roles:
+                    system_role = 'Team Lead'
+                    role_color  = 'amber'
+                else:
+                    system_role = 'Developer'
+                    role_color  = 'slate'
+            else:
+                system_role = 'No Role Assigned'
+                role_color  = 'gray'
+
+            initials = ''
+            if u.first_name and u.last_name:
+                initials = (u.first_name[0] + u.last_name[0]).upper()
+            else:
+                initials = u.username[:2].upper()
+
+            team_members.append({
+                'user':        u,
+                'name':        u.get_full_name() or u.username,
+                'email':       u.email or '—',
+                'username':    u.username,
+                'initials':    initials,
+                'system_role': system_role,
+                'role_color':  role_color,
+                'is_active':   u.is_active,
+                'joined':      u.date_joined,
+                'projects':    memberships,
+            })
+
+        context['team_members'] = team_members
+        context['total_count']  = len(team_members)
         return context
 
 @login_required
 @require_POST
 def create_project(request):
+    # RBAC: only admins and staff can create projects
+    if not (request.user.is_superuser or request.user.is_staff):
+        messages.error(request, "You do not have permission to create projects.")
+        return redirect('projects')
+
     name = (request.POST.get('name') or '').strip()
     if not name:
         messages.error(request, 'Project name is required.')
@@ -628,6 +714,10 @@ def add_api_key(request):
 def add_config(request):
     version_id = request.POST.get('version_id')
     version = get_object_or_404(Version, id=version_id)
+    # RBAC check
+    if not user_can(request.user, version.project, 'can_add_edit_config'):
+        messages.error(request, "You do not have permission to add config keys.")
+        return redirect('version_detail', pk=version.pk)
     
     if request.POST.get('is_bulk') == 'true':
         group_name = (request.POST.get('bulk_group_name') or '').strip().upper()
@@ -882,6 +972,12 @@ def edit_api_key(request, pk):
 @require_POST
 def reveal_api_key(request, pk):
     key = get_object_or_404(ApiKey, pk=pk)
+    # RBAC: check reveal_secrets against any project this key is linked to
+    if not (request.user.is_superuser or request.user.is_staff):
+        linked_projects = key.projects.all() | Project.objects.filter(versions__api_keys=key)
+        allowed = any(user_can(request.user, p, 'can_reveal_secrets') for p in linked_projects.distinct())
+        if not allowed:
+            return JsonResponse({'error': 'Permission denied.'}, status=403)
     return JsonResponse({
         'id': key.id,
         'key_name': key.key_name,
@@ -894,6 +990,11 @@ def reveal_api_key(request, pk):
 @require_POST
 def edit_config(request, pk):
     config = get_object_or_404(Config, pk=pk)
+    # RBAC check
+    if not user_can(request.user, config.version.project, 'can_add_edit_config'):
+        messages.error(request, "You do not have permission to edit config keys.")
+        return redirect('version_detail', pk=config.version.pk)
+    
     submitted_value = (request.POST.get('value') or '').strip()
     if submitted_value:
         config.value = submitted_value
@@ -920,6 +1021,9 @@ def edit_config(request, pk):
 @require_POST
 def reveal_config(request, pk):
     config = get_object_or_404(Config, pk=pk)
+    # RBAC check — developers need explicit 'can_reveal_secrets' grant
+    if not user_can(request.user, config.version.project, 'can_reveal_secrets'):
+        return JsonResponse({'error': 'Permission denied. You are not allowed to reveal secret values.'}, status=403)
     return JsonResponse({
         'id': config.id,
         'key': config.key,
@@ -948,6 +1052,19 @@ def toggle_project_client(request, project_id, client_id):
 def delete_project(request, pk):
     project = get_object_or_404(Project, pk=pk)
     name = project.name
+    
+    # 🔄 Step 1: Null out all AuditLog FK references to avoid FK violation
+    # when signals fire post_delete for related Config/ApiKey rows
+    AuditLog.objects.filter(project=project).update(project=None, version=None)
+    
+    # 🔄 Step 2: Delete versions and their children manually (bypasses signals)
+    for version in project.versions.all():
+        AuditLog.objects.filter(version=version).update(version=None)
+        version.api_keys.all().delete()
+        version.configs.all().delete()
+        version.delete()
+    
+    # 🗑️ Final: Delete the project itself
     project.delete()
     messages.warning(request, f"Project '{name}' deleted permanently.")
     return redirect('projects')
@@ -966,18 +1083,18 @@ def delete_version(request, pk):
     project_slug = version.project.slug
     label = version.label
     
-    # 🔄 Step 1: Manually set AuditLog references to NULL 
-    # to avoid the SQLite IntegrityError (Foreign Key constraint)
+    # 🔄 Step 1: Null out ALL AuditLog FK references for this version
+    # This prevents the FK violation when post_delete signals fire for child rows
     AuditLog.objects.filter(version=version).update(version=None)
     
-    # 🗑️ Step 2: Delete related objects explicitly sometimes helps SQLite
+    # 🗑️ Step 2: Delete api_keys and configs (signals will fire, but audit log refs are now null)
     version.api_keys.all().delete()
     version.configs.all().delete()
     
     # 🗑️ Final: Delete the version itself
     version.delete()
     
-    messages.warning(request, f"Version '{label}' deleted successfully.")
+    messages.success(request, f"Version '{label}' deleted successfully.")
     return redirect('project_detail', slug=project_slug)
 
 
@@ -1040,6 +1157,10 @@ def rotate_api_key(request, pk):
 @require_POST
 def delete_config(request, pk):
     config = get_object_or_404(Config, pk=pk)
+    # RBAC: only admin / manager / TL can delete — developers cannot
+    if not user_can(request.user, config.version.project, 'full_access'):
+        messages.error(request, "You do not have permission to delete config keys.")
+        return redirect(reverse('version_detail', kwargs={'pk': config.version.id}) + '#configsContent')
     version_id = config.version.id
     key = config.key
     config.delete()
@@ -1645,3 +1766,551 @@ def link_api_keys_to_project(request):
 
     next_url = request.POST.get('next') or request.META.get('HTTP_REFERER') or '/'
     return redirect(next_url)
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  RBAC — Role-Based Access Control: Project Member Management
+# ═══════════════════════════════════════════════════════════════════════════
+
+def get_user_project_role(user, project):
+    if user.is_superuser or user.is_staff:
+        return None
+    return ProjectMember.objects.filter(user=user, project=project).first()
+
+
+@login_required
+def project_team(request, slug):
+    """
+    Renders the Team Access Control page for a project.
+    Shows all members, roles, and granular permissions.
+    """
+    from django.contrib.auth.models import User
+    project = get_object_or_404(Project, slug=slug)
+
+    members = ProjectMember.objects.filter(project=project).select_related('user', 'invited_by').order_by('role', 'joined_at')
+    all_users = User.objects.exclude(
+        id__in=members.values_list('user_id', flat=True)
+    ).order_by('username')
+
+    if request.user.is_superuser or request.user.is_staff:
+        my_role = 'admin'
+    else:
+        my_membership = ProjectMember.objects.filter(user=request.user, project=project).first()
+        my_role = my_membership.role if my_membership else None
+
+    return render(request, 'dashboard/project_team.html', {
+        'project':         project,
+        'project_members': members,
+        'all_users':       all_users,
+        'my_role':         my_role,
+    })
+
+
+@login_required
+def invite_project_member(request, slug):
+    """
+    Admin invites a user to a project with a role and optional developer permissions.
+    Only superusers/admins/managers may invoke this.
+    """
+    from django.contrib.auth.models import User
+    project = get_object_or_404(Project, slug=slug)
+
+    # Guard: only privileged users can invite
+    if not request.user.is_superuser:
+        member_rec = ProjectMember.objects.filter(user=request.user, project=project).first()
+        if not member_rec or member_rec.role not in ('manager', 'team_lead'):
+            messages.error(request, "You do not have permission to invite members.")
+            return redirect('project_detail', slug=slug)
+
+    if request.method == 'POST':
+        username = request.POST.get('username', '').strip()
+        role     = request.POST.get('role', 'developer')
+
+        user = User.objects.filter(username=username).first()
+        if not user:
+            messages.error(request, f"User '{username}' not found.")
+            return redirect('project_detail', slug=slug)
+
+        member, created = ProjectMember.objects.get_or_create(
+            project=project, user=user,
+            defaults={'role': role, 'invited_by': request.user}
+        )
+        if not created:
+            messages.warning(request, f"'{username}' is already a member of this project.")
+            return redirect('project_detail', slug=slug)
+
+        # Set granular developer permissions from checkboxes
+        if role == 'developer':
+            member.can_add_edit_config = 'can_add_edit_config' in request.POST
+            member.can_view_config     = 'can_view_config'     in request.POST
+            member.can_reveal_secrets  = 'can_reveal_secrets'  in request.POST
+            member.can_view_hit_counts = 'can_view_hit_counts' in request.POST
+            member.can_view_audit_logs = 'can_view_audit_logs' in request.POST
+            member.save()
+
+        AuditLog.objects.create(
+            action='created',
+            entity='Member',
+            detail=f"Invited '{username}' as {role} to project '{project.name}'",
+            user=request.user.username,
+            severity='info',
+            project=project,
+        )
+        messages.success(request, f"'{username}' has been added as {role}.")
+
+    return redirect('project_detail', slug=slug)
+
+
+@login_required
+def update_member_permissions(request, slug, member_pk):
+    """
+    Update a developer's granular permissions. Only admin/manager/TL can call this.
+    """
+    project = get_object_or_404(Project, slug=slug)
+    member  = get_object_or_404(ProjectMember, pk=member_pk, project=project)
+
+    # Guard
+    if not request.user.is_superuser:
+        caller = ProjectMember.objects.filter(user=request.user, project=project).first()
+        if not caller or caller.role not in ('manager', 'team_lead'):
+            messages.error(request, "Permission denied.")
+            return redirect('project_detail', slug=slug)
+
+    if request.method == 'POST':
+        new_role = request.POST.get('role', member.role)
+        member.role = new_role
+
+        if new_role == 'developer':
+            member.can_add_edit_config = 'can_add_edit_config' in request.POST
+            member.can_view_config     = 'can_view_config'     in request.POST
+            member.can_reveal_secrets  = 'can_reveal_secrets'  in request.POST
+            member.can_view_hit_counts = 'can_view_hit_counts' in request.POST
+            member.can_view_audit_logs = 'can_view_audit_logs' in request.POST
+        member.save()
+
+        AuditLog.objects.create(
+            action='updated',
+            entity='Member',
+            detail=f"Updated permissions for '{member.user.username}' in '{project.name}'",
+            user=request.user.username,
+            severity='info',
+            project=project,
+        )
+        messages.success(request, "Permissions updated successfully.")
+
+    next_url = request.POST.get('next') or request.META.get('HTTP_REFERER') or f'/projects/{slug}/'
+    return redirect(next_url)
+
+
+@login_required
+def remove_project_member(request, slug, member_pk):
+    """
+    Remove a user from a project. Only admin/manager can do this.
+    """
+    project = get_object_or_404(Project, slug=slug)
+    member  = get_object_or_404(ProjectMember, pk=member_pk, project=project)
+
+    if not request.user.is_superuser:
+        caller = ProjectMember.objects.filter(user=request.user, project=project).first()
+        if not caller or caller.role not in ('manager', 'team_lead'):
+            messages.error(request, "Permission denied.")
+            return redirect('project_detail', slug=slug)
+
+    removed_name = member.user.username
+    member.delete()
+
+    AuditLog.objects.create(
+        action='deleted',
+        entity='Member',
+        detail=f"Removed '{removed_name}' from project '{project.name}'",
+        user=request.user.username,
+        severity='warning',
+        project=project,
+    )
+    messages.success(request, f"'{removed_name}' has been removed from this project.")
+    
+    next_url = request.POST.get('next') or request.META.get('HTTP_REFERER') or f'/projects/{slug}/'
+    return redirect(next_url)
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  User Account Management (Admin-only)
+#  No invite codes. Admin creates the user, sets a password, shares creds.
+# ═══════════════════════════════════════════════════════════════════════════
+
+@login_required
+def user_management(request):
+    """
+    Admin panel to view all system users, their roles, and project assignments.
+    """
+    from django.contrib.auth.models import User
+    if not (request.user.is_superuser or request.user.is_staff):
+        messages.error(request, "Only administrators can manage user accounts.")
+        return redirect('dashboard')
+
+    users = User.objects.all().prefetch_related('project_memberships__project').order_by('date_joined')
+    all_projects = Project.objects.all().order_by('name')
+
+    return render(request, 'dashboard/user_management.html', {
+        'system_users': users,
+        'all_projects': all_projects,
+    })
+
+
+@login_required
+def create_user_account(request):
+    """
+    Admin creates a new user account — username + password only.
+    No email invites. Admin shares the credentials directly.
+    Optionally assigns the user to a project with a role on creation.
+    """
+    from django.contrib.auth.models import User
+    if not (request.user.is_superuser or request.user.is_staff):
+        messages.error(request, "Only administrators can create user accounts.")
+        return redirect('dashboard')
+
+    if request.method == 'POST':
+        username   = request.POST.get('username', '').strip()
+        password   = request.POST.get('password', '').strip()
+        first_name = request.POST.get('first_name', '').strip()
+        last_name  = request.POST.get('last_name', '').strip()
+        role_type  = request.POST.get('role_type', '')  # 'superuser', 'staff', or 'user'
+        project_id = request.POST.get('project_id', '')
+        project_role = request.POST.get('project_role', 'developer')
+
+        if not username or not password:
+            messages.error(request, "Username and password are required.")
+            return redirect('user_management')
+
+        if User.objects.filter(username=username).exists():
+            messages.error(request, f"Username '{username}' is already taken.")
+            return redirect('user_management')
+
+        # Create the Django user
+        user = User.objects.create_user(
+            username=username,
+            password=password,
+            first_name=first_name,
+            last_name=last_name,
+        )
+        if role_type == 'superuser':
+            user.is_superuser = True
+            user.is_staff = True
+            user.save()
+        elif role_type == 'staff':
+            user.is_staff = True
+            user.save()
+
+        # Optionally assign to a project
+        if project_id:
+            try:
+                project = Project.objects.get(pk=project_id)
+                member = ProjectMember.objects.create(
+                    project=project,
+                    user=user,
+                    role=project_role,
+                    invited_by=request.user,
+                )
+                # If developer, read permissions from POST
+                if project_role == 'developer':
+                    member.can_view_config     = 'can_view_config'     in request.POST
+                    member.can_add_edit_config = 'can_add_edit_config' in request.POST
+                    member.can_reveal_secrets  = 'can_reveal_secrets'  in request.POST
+                    member.can_view_hit_counts = 'can_view_hit_counts' in request.POST
+                    member.can_view_audit_logs = 'can_view_audit_logs' in request.POST
+                    member.save()
+            except Project.DoesNotExist:
+                pass  # No project selected — fine
+
+        AuditLog.objects.create(
+            action='created',
+            entity='User',
+            detail=f"Created user account '{username}' (role: {role_type or 'user'})",
+            user=request.user.username,
+            severity='info',
+        )
+        messages.success(request, f"User '{username}' created successfully. Share the credentials directly.")
+
+    return redirect('user_management')
+
+
+@login_required
+@require_POST
+def assign_user_to_project(request, user_pk):
+    """
+    Admin assigns an existing user to another project from the user management screen.
+    """
+    from django.contrib.auth.models import User
+    if not (request.user.is_superuser or request.user.is_staff):
+        messages.error(request, "Only administrators can assign users to projects.")
+        return redirect('user_management')
+
+    user = get_object_or_404(User, pk=user_pk)
+    project_id = request.POST.get('project_id', '')
+    project_role = request.POST.get('project_role', 'developer')
+
+    if not project_id:
+        messages.error(request, "Please select a project.")
+        return redirect('user_management')
+
+    try:
+        project = Project.objects.get(pk=project_id)
+        
+        # Check if already assigned
+        if ProjectMember.objects.filter(project=project, user=user).exists():
+            messages.error(request, f"User '{user.username}' is already a member of '{project.name}'.")
+            return redirect('user_management')
+
+        member = ProjectMember.objects.create(
+            project=project,
+            user=user,
+            role=project_role,
+            invited_by=request.user,
+        )
+        
+        # If developer, read permissions from POST
+        if project_role == 'developer':
+            member.can_view_config     = 'can_view_config'     in request.POST
+            member.can_add_edit_config = 'can_add_edit_config' in request.POST
+            member.can_reveal_secrets  = 'can_reveal_secrets'  in request.POST
+            member.can_view_hit_counts = 'can_view_hit_counts' in request.POST
+            member.can_view_audit_logs = 'can_view_audit_logs' in request.POST
+            member.save()
+
+        AuditLog.objects.create(
+            action='created',
+            entity='Member',
+            detail=f"Assigned '{user.username}' to project '{project.name}' via Admin User Management.",
+            user=request.user.username,
+            severity='success',
+            project=project,
+        )
+        messages.success(request, f"User '{user.username}' has been assigned to '{project.name}'.")
+    except Project.DoesNotExist:
+        messages.error(request, "Selected project not found.")
+
+    return redirect('user_management')
+
+
+@login_required
+def delete_user_account(request, user_pk):
+    """
+    Admin deletes a user account and removes all project memberships.
+    """
+    from django.contrib.auth.models import User
+    if not request.user.is_superuser:
+        messages.error(request, "Only superusers can delete accounts.")
+        return redirect('user_management')
+
+    if request.method == 'POST':
+        target = get_object_or_404(User, pk=user_pk)
+        if target == request.user:
+            messages.error(request, "You cannot delete your own account.")
+            return redirect('user_management')
+
+        username = target.username
+        target.delete()  # Cascades to ProjectMember records
+
+        AuditLog.objects.create(
+            action='deleted',
+            entity='User',
+            detail=f"Deleted user account '{username}'",
+            user=request.user.username,
+            severity='danger',
+        )
+        messages.success(request, f"User '{username}' has been deleted.")
+
+    return redirect('user_management')
+
+
+@login_required
+def reset_user_password(request, user_pk):
+    """
+    Admin resets a user's password to a new value.
+    """
+    from django.contrib.auth.models import User
+    if not (request.user.is_superuser or request.user.is_staff):
+        messages.error(request, "Permission denied.")
+        return redirect('user_management')
+
+    if request.method == 'POST':
+        target      = get_object_or_404(User, pk=user_pk)
+        new_password = request.POST.get('new_password', '').strip()
+        if not new_password:
+            messages.error(request, "New password cannot be empty.")
+            return redirect('user_management')
+
+        target.set_password(new_password)
+        target.save()
+
+        AuditLog.objects.create(
+            action='updated',
+            entity='User',
+            detail=f"Reset password for '{target.username}'",
+            user=request.user.username,
+            severity='warning',
+        )
+        messages.success(request, f"Password for '{target.username}' has been reset.")
+
+    return redirect('user_management')
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+#  USAGE & BILLING ANALYTICS (Enterprise Hub)
+# ═══════════════════════════════════════════════════════════════════════════
+
+class BillingHubView(LoginRequiredMixin, ListView):
+    """
+    Main dashboard for tracking multi-provider API spend and budgets.
+    Shows cards for Anthropic, OpenAI, etc. with live usage meters.
+    """
+    model = ProviderSubscription
+    template_name = 'dashboard/billing_hub.html'
+    context_object_name = 'subscriptions'
+
+    def get_queryset(self):
+        return ProviderSubscription.objects.filter(is_active=True)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        from django.db.models import Sum
+        from decimal import Decimal
+
+        subs_data = []
+        for sub in context['subscriptions']:
+            # Calculate current spend for the current month
+            current_month = timezone.now().strftime("%Y-%m")
+            
+            if sub.provider_name == 'anthropic':
+                # Use an explicit name 'total' for the aggregation result
+                result = ApiKeyCostSummary.objects.filter(
+                    year_month=current_month
+                ).aggregate(total=Sum('total_cost'))
+                spend = result.get('total') or Decimal('0')
+            else:
+                spend = Decimal('0') # Placeholder for other providers
+
+            usage_pct = 0
+            if sub.monthly_budget > 0:
+                usage_pct = int((spend / sub.monthly_budget) * 100)
+
+            subs_data.append({
+                'provider_name': sub.provider_name,
+                'subscription_label': sub.subscription_label,
+                'monthly_budget': sub.monthly_budget,
+                'current_spend': spend,
+                'usage_pct': min(usage_pct, 100),
+            })
+        
+        context['subscriptions'] = subs_data
+        return context
+
+
+class AnthropicAnalyticsView(LoginRequiredMixin, TemplateView):
+    """
+    Deep-dive analytics for Anthropic usage.
+    Integrates live data from DailyCostSummary and rate limits.
+    """
+    template_name = 'dashboard/anthropic_dashboard.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        from django.db.models import Sum
+        from decimal import Decimal
+        from datetime import timedelta
+
+        # 1. Total Metrics (Last 30 Days)
+        thirty_days_ago = timezone.now().date() - timedelta(days=30)
+        usage = AnthropicUsageAnalytics.objects.filter(date__gte=thirty_days_ago)
+        
+        # Using explicit names for clarity and 'or 0' for token counts (integers)
+        context['total_in'] = usage.aggregate(total=Sum('input_tokens'))['total'] or 0
+        context['total_out'] = usage.aggregate(total=Sum('output_tokens'))['total'] or 0
+        context['total_cache'] = usage.aggregate(total=Sum('cache_read_tokens'))['total'] or 0
+        
+        costs = DailyCostSummary.objects.filter(date__gte=thirty_days_ago)
+        # Financial fields MUST use Decimal
+        context['total_usage_spend'] = costs.aggregate(total=Sum('total_cost'))['total'] or Decimal('0')
+
+        # 2. Daily Trends for Chart
+        daily_trends = costs.values('date').annotate(
+            total_in=Sum('input_tokens'),
+            total_out=Sum('output_tokens'),
+            total_cost=Sum('total_cost')
+        ).order_by('date')
+        context['daily_trends'] = daily_trends
+
+        # 3. Per-Model Breakdown
+        context['cost_by_model'] = costs.values('model').annotate(
+            total_in=Sum('input_tokens'),
+            total_out=Sum('output_tokens'),
+            total_cost=Sum('total_cost')
+        ).order_by('-total_cost')
+
+        # 4. Per-Key Cost (Current Month)
+        current_month = timezone.now().strftime("%Y-%m")
+        context['key_costs'] = ApiKeyCostSummary.objects.filter(
+            year_month=current_month
+        ).order_by('-total_cost')[:10]
+
+        # 5. Governance & Infrastructure
+        context['rate_limits'] = AnthropicRateLimit.objects.all().order_by('model_tier')
+        context['alerts'] = UsageAlert.objects.all()[:20]
+        context['api_keys'] = AnthropicAPIKey.objects.all().select_related('workspace', 'created_by')
+        context['users'] = AnthropicUser.objects.all().order_by('-added_date')[:15]
+
+        return context
+
+
+class ProviderIntegrationView(LoginRequiredMixin, TemplateView):
+    """
+    Handles connecting new AI providers by saving Admin API keys.
+    """
+    def post(self, request, *args, **kwargs):
+        provider = request.POST.get('provider_name')
+        admin_key = request.POST.get('admin_api_key')
+        label = request.POST.get('subscription_label', 'Primary')
+        budget = request.POST.get('monthly_budget_limit', 1000)
+
+        if not provider or not admin_key:
+            messages.error(request, "Provider and API Key are required.")
+            return redirect('billing_hub')
+
+        # 1. Save to SiteCredential (Encrypted)
+        SiteCredential.objects.update_or_create(
+            service_name=provider.title(),
+            name=f"Admin API Key ({label})",
+            defaults={
+                'credential_key': 'x-api-key',
+                'credential_value': admin_key,
+                'category': 'ai',
+                'is_sensitive': True,
+                'description': f"Master admin key for {provider} billing sync."
+            }
+        )
+
+        # 2. Create Subscription Record
+        ProviderSubscription.objects.update_or_create(
+            provider_name=provider,
+            subscription_label=label,
+            defaults={'monthly_budget': budget}
+        )
+
+        messages.success(request, f"Successfully connected to {provider.title()}. Syncing data now...")
+        
+        # 3. Trigger initial sync in background
+        from dashboard.services.sync_service import run_full_sync
+        import threading
+        threading.Thread(target=run_full_sync).start()
+
+        return redirect('billing_hub')
+
+
+class BillingAnalyticsView(LoginRequiredMixin, TemplateView):
+    """
+    Landing page for analytics route. 
+    Redirects to billing hub or shows organizational overview.
+    """
+    def get(self, request, *args, **kwargs):
+        return redirect('billing_hub')
+

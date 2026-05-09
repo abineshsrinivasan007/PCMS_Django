@@ -13,6 +13,7 @@
             <h1 class="text-2xl font-black text-gray-900 tracking-tight">Projects</h1>
             <p class="text-sm text-gray-400 font-medium mt-1">Manage your service configurations and environments</p>
         </div>
+        {% if user.is_superuser or user.is_staff %}
         <button onclick="openModal()"
             class="bg-gray-900 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-black transition-all flex items-center gap-2 shadow-lg shadow-gray-200">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -20,9 +21,12 @@
             </svg>
             New Project
         </button>
+        {% endif %}
     </div>
 
+    {% if user.is_superuser or user.is_staff %}
     {% include 'dashboard/components/create_project_modal.html' %}
+    {% endif %}
     {% include 'dashboard/components/confirm_delete_modal.html' %}
 
     <script>
