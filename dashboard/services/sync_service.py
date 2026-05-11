@@ -256,9 +256,9 @@ def sync_cost_report(hdrs: dict):
 
             for item in results:
                 model_name = item.get("model") or "unknown"
-                actual_cost = Decimal(str(
-                    item.get("amount") or 0
-                ))
+                # API returns amount in cents (smallest unit), so divide by 100 for USD
+                amount_cents = item.get("amount") or 0
+                actual_cost = Decimal(str(amount_cents)) / Decimal("100")
                 AnthropicCostReport.objects.update_or_create(
                     period_start=period_start,
                     period_end=period_end,
@@ -445,7 +445,7 @@ def sync_usage_and_costs(hdrs: dict):
                         "total_output_tokens": 0,
                         "total_cost": Decimal("0"),
                     }
-                monthly_key_totals[key_label]["total_input_tokens"] += input_tokens
+                monthly_key_totals[key_label]["total_input_tokens"] += (input_tokens + cache_write)
                 monthly_key_totals[key_label]["total_output_tokens"] += output_tokens
                 monthly_key_totals[key_label]["total_cost"] += cost["total_cost"]
                 total_records += 1
@@ -467,11 +467,12 @@ def sync_usage_and_costs(hdrs: dict):
         from django.db.models import Sum
         agg = AnthropicUsageAnalytics.objects.aggregate(
             t_in=Sum("input_tokens"),
+            t_cw=Sum("cache_creation_tokens"),
             t_out=Sum("output_tokens"),
             t_ws=Sum("web_search_requests"),
         )
         org, _ = AnthropicOrganization.objects.get_or_create(id=1)
-        org.total_input_tokens = agg["t_in"] or 0
+        org.total_input_tokens = (agg["t_in"] or 0) + (agg["t_cw"] or 0)
         org.total_output_tokens = agg["t_out"] or 0
         org.total_web_searches = agg["t_ws"] or 0
         org.total_users = AnthropicUser.objects.count()

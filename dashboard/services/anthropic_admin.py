@@ -198,15 +198,16 @@ class AnthropicAdminSyncService:
                 break
             page = data.get("next_page")
 
-        # Update Org totals
+        # Update Org totals: sum input + cache creation for total_input_tokens
         from django.db.models import Sum
         totals = AnthropicUsageAnalytics.objects.aggregate(
             in_tokens=Sum('input_tokens'),
+            cw_tokens=Sum('cache_creation_tokens'),
             out_tokens=Sum('output_tokens'),
             searches=Sum('web_search_requests')
         )
         
-        org.total_input_tokens = totals['in_tokens'] or 0
+        org.total_input_tokens = (totals['in_tokens'] or 0) + (totals['cw_tokens'] or 0)
         org.total_output_tokens = totals['out_tokens'] or 0
         org.total_web_searches = totals['searches'] or 0
         org.save()

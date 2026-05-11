@@ -2223,14 +2223,24 @@ class AnthropicAnalyticsView(LoginRequiredMixin, TemplateView):
         thirty_days_ago = timezone.now().date() - timedelta(days=30)
         usage = AnthropicUsageAnalytics.objects.filter(date__gte=thirty_days_ago)
         
-        # Using explicit names for clarity and 'or 0' for token counts (integers)
-        context['total_in'] = usage.aggregate(total=Sum('input_tokens'))['total'] or 0
-        context['total_out'] = usage.aggregate(total=Sum('output_tokens'))['total'] or 0
-        context['total_cache'] = usage.aggregate(total=Sum('cache_read_tokens'))['total'] or 0
+        # Using explicit names for clarity: Total In = Input + Cache Creation
+        metrics = usage.aggregate(
+            t_in=Sum('input_tokens'),
+            t_cache_write=Sum('cache_creation_tokens'),
+            t_out=Sum('output_tokens'),
+            t_cache_read=Sum('cache_read_tokens')
+        )
+        context['total_in'] = (metrics['t_in'] or 0) + (metrics['t_cache_write'] or 0)
+        context['total_out'] = metrics['t_out'] or 0
+        context['total_cache'] = metrics['t_cache_read'] or 0
         
-        costs = DailyCostSummary.objects.filter(date__gte=thirty_days_ago)
-        # Financial fields MUST use Decimal
-        context['total_usage_spend'] = costs.aggregate(total=Sum('total_cost'))['total'] or Decimal('0')
+        # Use ACTUAL billing data from Cost Report for the top card (not estimations)
+        from .models import AnthropicCostReport
+        actual_costs = AnthropicCostReport.objects.filter(period_start__gte=thirty_days_ago)
+        context['total_usage_spend'] = actual_costs.aggregate(total=Sum('actual_cost'))['total'] or Decimal('0')
+
+        # Keep DailyCostSummary for granular charting (Daily Trends / Model Breakdown)
+        costs = DailyCostSummary.objects.filter(date__gte=thirty_days_ago, model__startswith='claude-')
 
         # 2. Daily Trends for Chart
         daily_trends = costs.values('date').annotate(
@@ -2267,6 +2277,7 @@ class ProviderIntegrationView(LoginRequiredMixin, TemplateView):
     Handles connecting new AI providers by saving Admin API keys.
     """
     def post(self, request, *args, **kwargs):
+        import requests
         provider = request.POST.get('provider_name')
         admin_key = request.POST.get('admin_api_key')
         label = request.POST.get('subscription_label', 'Primary')
@@ -2274,6 +2285,37 @@ class ProviderIntegrationView(LoginRequiredMixin, TemplateView):
 
         if not provider or not admin_key:
             messages.error(request, "Provider and API Key are required.")
+            return redirect('billing_hub')
+
+        # === VERIFY API KEY LIVE ===
+        is_valid = True
+        try:
+            if provider == 'openai':
+                # For OpenAI, both standard and admin keys should be able to hit /models
+                resp = requests.get('https://api.openai.com/v1/models', headers={'Authorization': f'Bearer {admin_key}'}, timeout=5)
+                is_valid = resp.status_code == 200
+            elif provider == 'anthropic':
+                headers = {'x-api-key': admin_key, 'anthropic-version': '2023-06-01'}
+                # Try Admin Endpoint first
+                resp_admin = requests.get('https://api.anthropic.com/v1/organizations/me', headers=headers, timeout=5)
+                if resp_admin.status_code == 200:
+                    is_valid = True
+                else:
+                    # Try Standard Endpoint if Admin fails
+                    resp_model = requests.get('https://api.anthropic.com/v1/models', headers=headers, timeout=5)
+                    is_valid = resp_model.status_code == 200
+            elif provider == 'mistral':
+                resp = requests.get('https://api.mistral.ai/v1/models', headers={'Authorization': f'Bearer {admin_key}'}, timeout=5)
+                is_valid = resp.status_code == 200
+            elif provider == 'groq':
+                resp = requests.get('https://api.groq.com/openai/v1/models', headers={'Authorization': f'Bearer {admin_key}'}, timeout=5)
+                is_valid = resp.status_code == 200
+        except Exception as e:
+            print(f"API Key Verification Error: {e}")
+            is_valid = False
+
+        if not is_valid:
+            messages.error(request, f"Verification failed. The provided {provider.title()} API key is invalid or lacks permissions.")
             return redirect('billing_hub')
 
         # 1. Save to SiteCredential (Encrypted)

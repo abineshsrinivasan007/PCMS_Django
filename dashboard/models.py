@@ -673,3 +673,61 @@ class UsageAlert(models.Model):
 
     def __str__(self):
         return f"[{self.severity.upper()}] {self.title} — {self.created_at:%Y-%m-%d %H:%M}"
+
+
+# ==========================================
+# OPENAI SPECIFIC MODELS (Separated)
+# ==========================================
+
+class OpenAIOrganization(models.Model):
+    name = models.CharField(max_length=255)
+    org_id = models.CharField(max_length=255, unique=True)
+    total_users = models.IntegerField(default=0)
+    total_projects = models.IntegerField(default=0)
+    total_cost_90d = models.DecimalField(max_digits=15, decimal_places=6, default=0)
+    synced_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.name
+
+class OpenAIProject(models.Model):
+    project_id = models.CharField(max_length=255, unique=True)
+    name = models.CharField(max_length=255)
+    status = models.CharField(max_length=50, default='active')
+    created_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return self.name
+
+class OpenAIAPIKey(models.Model):
+    key_id = models.CharField(max_length=255, unique=True)
+    name = models.CharField(max_length=255, default='Unknown')
+    redacted_value = models.CharField(max_length=255)
+    project = models.ForeignKey(OpenAIProject, on_delete=models.CASCADE, related_name='api_keys', null=True, blank=True)
+    created_at = models.DateTimeField(null=True, blank=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.name} ({self.redacted_value})"
+
+class OpenAIUsageAnalytics(models.Model):
+    date = models.DateField(db_index=True)
+    project = models.ForeignKey(OpenAIProject, on_delete=models.CASCADE, related_name='usage', null=True, blank=True)
+    model = models.CharField(max_length=255)
+    num_requests = models.IntegerField(default=0)
+    input_tokens = models.BigIntegerField(default=0)
+    output_tokens = models.BigIntegerField(default=0)
+    
+    class Meta:
+        unique_together = ('date', 'project', 'model')
+        ordering = ['-date']
+
+class OpenAICostReport(models.Model):
+    date = models.DateField(db_index=True)
+    project = models.ForeignKey(OpenAIProject, on_delete=models.CASCADE, related_name='costs', null=True, blank=True)
+    line_item = models.CharField(max_length=255)  # model name or feature
+    cost = models.DecimalField(max_digits=15, decimal_places=6, default=0)
+    
+    class Meta:
+        unique_together = ('date', 'project', 'line_item')
+        ordering = ['-date']
