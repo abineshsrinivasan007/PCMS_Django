@@ -484,15 +484,32 @@ def sync_usage_and_costs(hdrs: dict):
 
 
 def run_full_sync():
-    """Entry point: sync everything from Anthropic Admin API."""
-    print("[*] Starting full Anthropic Admin sync...")
-    hdrs = _headers()
-    sync_users(hdrs)
-    sync_workspaces(hdrs)
-    sync_api_keys(hdrs)
-    sync_rate_limits(hdrs)
-    sync_cost_report(hdrs)
-    sync_usage_and_costs(hdrs)
-    print("[*] Full sync complete.")
+    """Entry point: sync everything from AI Admin APIs (Anthropic & OpenAI)."""
+    print("[*] Starting full Multi-Provider Admin sync...")
+    
+    # 1. Anthropic Sync
+    try:
+        print("[*] Syncing Anthropic...")
+        hdrs = _headers()
+        sync_users(hdrs)
+        sync_workspaces(hdrs)
+        sync_api_keys(hdrs)
+        sync_rate_limits(hdrs)
+        sync_cost_report(hdrs)
+        sync_usage_and_costs(hdrs)
+        print("[*] Anthropic sync complete.")
+    except Exception as e:
+        print(f"[!] Anthropic sync failed: {e}")
+
+    # 2. OpenAI Sync (New)
+    try:
+        from .openai_sync_service import OpenAISyncService
+        print("[*] Syncing OpenAI...")
+        OpenAISyncService.sync_all()
+        print("[*] OpenAI sync complete.")
+    except Exception as e:
+        print(f"[!] OpenAI sync failed: {e}")
+
+    print("[*] Global full sync complete.")
 
 

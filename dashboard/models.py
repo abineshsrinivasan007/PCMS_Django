@@ -1,6 +1,7 @@
 from django.db import models
 from django.db.models import Q
 from django.utils.functional import cached_property
+from django.contrib.auth.models import User
 import uuid
 
 class Project(models.Model):
@@ -385,8 +386,6 @@ class ProjectMember(models.Model):
     - Manager / Team Lead: Full access to everything in the project.
     - Developer: Granular permissions granted by admin on invite.
     """
-    from django.contrib.auth.models import User
-
     ROLE_CHOICES = [
         ('manager',   'Manager'),
         ('team_lead', 'Team Lead'),
@@ -717,6 +716,9 @@ class OpenAIUsageAnalytics(models.Model):
     num_requests = models.IntegerField(default=0)
     input_tokens = models.BigIntegerField(default=0)
     output_tokens = models.BigIntegerField(default=0)
+    cached_tokens = models.BigIntegerField(default=0)
+    audio_input_tokens = models.BigIntegerField(default=0)
+    audio_output_tokens = models.BigIntegerField(default=0)
     
     class Meta:
         unique_together = ('date', 'project', 'model')

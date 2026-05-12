@@ -124,50 +124,61 @@ class OpenAISyncService:
 
     @staticmethod
     def sync_usage(headers):
-        print("  [*] Syncing Usage Analytics...")
+        print("  [*] Syncing Text Usage Analytics (Tokens) in Chunks...")
         end_dt = datetime.datetime.now(datetime.timezone.utc)
-        start_dt = end_dt - datetime.timedelta(days=30)
         
-        params = {
-            "start_time": int(start_dt.timestamp()),
-            "end_time": int(end_dt.timestamp()),
-            "bucket_width": "1d",
-            "limit": 100
-        }
-        
-        r = requests.get("https://api.openai.com/v1/organization/usage/completions", headers=headers, params=params)
-        if r.status_code == 200:
-            buckets = r.json().get("data", [])
-            for bucket in buckets:
-                usage_date = datetime.datetime.fromtimestamp(bucket["start_time"], tz=datetime.timezone.utc).date()
-                for item in bucket.get("results", []):
-                    # OpenAI usage at org level can be grouped by project if the API supports it,
-                    # otherwise it's usually aggregate.
-                    project_id = item.get("project_id")
-                    proj = OpenAIProject.objects.filter(project_id=project_id).first() if project_id else None
-                    
-                    OpenAIUsageAnalytics.objects.update_or_create(
-                        date=usage_date,
-                        project=proj,
-                        model=item.get("model", "unknown"),
-                        defaults={
-                            "num_requests": item.get("num_model_requests", 0),
-                            "input_tokens": item.get("input_tokens", 0),
-                            "output_tokens": item.get("output_tokens", 0)
-                        }
-                    )
+        # We must sync in 30-day chunks because OpenAI limits daily buckets to 31 per request
+        for i in range(6): # 6 chunks * 30 days = 180 days
+            chunk_end = end_dt - datetime.timedelta(days=i*30)
+            chunk_start = chunk_end - datetime.timedelta(days=30)
+            
+            print(f"    - Chunk {i+1}: {chunk_start.date()} to {chunk_end.date()}")
+            params = {
+                "start_time": int(chunk_start.timestamp()),
+                "end_time": int(chunk_end.timestamp()),
+                "bucket_width": "1d",
+                "group_by[]": ["model", "project_id", "user_id", "api_key_id"],
+                "limit": 31 # Exact maximum allowed by OpenAI for 1d buckets
+            }
+            
+            r = requests.get("https://api.openai.com/v1/organization/usage/completions", headers=headers, params=params)
+            if r.status_code == 200:
+                buckets = r.json().get("data", [])
+                for bucket in buckets:
+                    usage_date = datetime.datetime.fromtimestamp(bucket["start_time"], tz=datetime.timezone.utc).date()
+                    for item in bucket.get("results", []):
+                        project_id = item.get("project_id")
+                        proj = OpenAIProject.objects.filter(project_id=project_id).first() if project_id else None
+                        
+                        OpenAIUsageAnalytics.objects.update_or_create(
+                            date=usage_date,
+                            project=proj,
+                            model=item.get("model") or "Unknown Model",
+                            defaults={
+                                "num_requests": item.get("num_model_requests", 0),
+                                "input_tokens": item.get("input_tokens", 0),
+                                "output_tokens": item.get("output_tokens", 0),
+                                "cached_tokens": item.get("input_cached_tokens", 0),
+                                "audio_input_tokens": item.get("input_audio_tokens", 0),
+                                "audio_output_tokens": item.get("output_audio_tokens", 0)
+                            }
+                        )
+            else:
+                print(f"    [!] Chunk {i+1} failed: {r.status_code}")
 
     @staticmethod
     def sync_costs(headers):
-        print("  [*] Syncing Cost Analytics...")
+        print("  [*] Syncing Historical Cost Analytics (180 Days)...")
         end_dt = datetime.datetime.now(datetime.timezone.utc)
-        start_dt = end_dt - datetime.timedelta(days=30)
+        start_dt = end_dt - datetime.timedelta(days=180) # Go back 6 months
         
+        # We group by BOTH project and line_item to get the most granular data
         params = {
             "start_time": int(start_dt.timestamp()),
             "end_time": int(end_dt.timestamp()),
             "bucket_width": "1d",
-            "group_by[]": "project_id"
+            "group_by[]": ["project_id", "line_item"],
+            "limit": 180 # Maximum allowed limit by OpenAI
         }
         
         r = requests.get("https://api.openai.com/v1/organization/costs", headers=headers, params=params)
@@ -180,17 +191,20 @@ class OpenAISyncService:
                     project_id = item.get("project_id")
                     proj = OpenAIProject.objects.filter(project_id=project_id).first() if project_id else None
                     cost_val = Decimal(str(item.get("amount", {}).get("value", 0)))
+                    line_item = item.get("line_item") or "usage"
                     
                     OpenAICostReport.objects.update_or_create(
                         date=usage_date,
                         project=proj,
-                        line_item=item.get("line_item") or "usage",
+                        line_item=line_item,
                         defaults={
                             "cost": cost_val
                         }
                     )
                     total_90d += cost_val
             
-            org = OpenAIOrganization.objects.get(org_id="default_org")
+            org, _ = OpenAIOrganization.objects.get_or_create(org_id="default_org")
             org.total_cost_90d = total_90d
             org.save()
+        else:
+            print(f"  [!] Cost sync failed: {r.status_code} {r.text}")

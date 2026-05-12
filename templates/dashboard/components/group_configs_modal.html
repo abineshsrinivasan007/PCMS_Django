@@ -1,0 +1,39 @@
+<div id="groupConfigsModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transform transition-all border border-slate-100">
+        <!-- Modal Header -->
+        <div class="px-6 py-5 border-b border-slate-50 flex items-center justify-between bg-slate-50/50">
+            <div>
+                <h3 class="text-lg font-black text-slate-900 leading-tight">Group Configurations</h3>
+                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Categorize selected items locally</p>
+            </div>
+            <button onclick="document.getElementById('groupConfigsModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+
+        <!-- Modal Body -->
+        <form id="groupConfigsForm" action="{% url 'batch_group_configs' %}" method="POST" class="p-6">
+            {% csrf_token %}
+            <div id="selectedConfigsContainer"></div>
+            
+            <div class="space-y-5">
+                <div>
+                    <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">New Group Name</label>
+                    <input type="text" name="group_name" required placeholder="e.g. DATABASE CREDENTIALS"
+                        class="w-full px-4 py-3 bg-slate-50 border-0 rounded-xl text-sm font-medium focus:ring-2 focus:ring-indigo-500 transition-all placeholder:text-slate-300 uppercase">
+                    <p class="text-[10px] text-gray-400 mt-2">Configs will be grouped together under this title in this version page.</p>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="flex gap-3 mt-8">
+                <button type="button" onclick="document.getElementById('groupConfigsModal').classList.add('hidden')"
+                    class="flex-1 px-4 py-3 bg-slate-100 text-slate-600 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-slate-200 transition-all">Cancel</button>
+                <button type="submit"
+                    class="flex-1 px-4 py-3 bg-gray-900 text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-black transition-all shadow-lg shadow-slate-200">
+                    Apply Group
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

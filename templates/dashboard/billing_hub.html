@@ -158,7 +158,7 @@
 
             <!-- Footer Action -->
             <div class="mt-auto px-5 py-3 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between">
-                <a href="{% if sub.provider_name == 'anthropic' %}{% url 'anthropic_analytics' %}{% else %}#{% endif %}" class="inline-flex items-center gap-2 text-[9px] font-black text-slate-600 hover:text-indigo-600 transition-all uppercase tracking-widest">
+                <a href="{% if sub.provider_name == 'anthropic' %}{% url 'anthropic_analytics' %}{% elif sub.provider_name == 'openai' %}{% url 'openai_analytics' %}{% else %}#{% endif %}" class="inline-flex items-center gap-2 text-[9px] font-black text-slate-600 hover:text-indigo-600 transition-all uppercase tracking-widest">
                     Analytics
                     <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
                 </a>

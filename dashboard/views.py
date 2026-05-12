@@ -2182,13 +2182,23 @@ class BillingHubView(LoginRequiredMixin, ListView):
             current_month = timezone.now().strftime("%Y-%m")
             
             if sub.provider_name == 'anthropic':
-                # Use an explicit name 'total' for the aggregation result
-                result = ApiKeyCostSummary.objects.filter(
-                    year_month=current_month
+                from .models import DailyCostSummary
+                # Calculate verified spend for the last 180 days
+                verified_window = timezone.now().date() - timedelta(days=180)
+                result = DailyCostSummary.objects.filter(
+                    date__gte=verified_window
                 ).aggregate(total=Sum('total_cost'))
                 spend = result.get('total') or Decimal('0')
+            elif sub.provider_name == 'openai':
+                from .models import OpenAICostReport
+                # Calculate verified spend for the last 180 days (matches Analytics default)
+                verified_window = timezone.now().date() - timedelta(days=180)
+                result = OpenAICostReport.objects.filter(
+                    date__gte=verified_window
+                ).aggregate(total=Sum('cost'))
+                spend = result.get('total') or Decimal('0')
             else:
-                spend = Decimal('0') # Placeholder for other providers
+                spend = Decimal('0')
 
             usage_pct = 0
             if sub.monthly_budget > 0:
@@ -2264,10 +2274,181 @@ class AnthropicAnalyticsView(LoginRequiredMixin, TemplateView):
         ).order_by('-total_cost')[:10]
 
         # 5. Governance & Infrastructure
+        from django.contrib.auth.models import User
+        from .models import ProjectMember
+        
+        # Get Organization Admins (Superusers/Staff)
+        context['org_admins'] = User.objects.filter(is_superuser=True).order_by('date_joined')[:5]
+        
+        # Get Active Developers (Pulling from all projects for Claude overview)
+        context['team_members'] = User.objects.filter(
+            project_memberships__isnull=False
+        ).distinct().order_by('username')[:12]
+
         context['rate_limits'] = AnthropicRateLimit.objects.all().order_by('model_tier')
         context['alerts'] = UsageAlert.objects.all()[:20]
         context['api_keys'] = AnthropicAPIKey.objects.all().select_related('workspace', 'created_by')
         context['users'] = AnthropicUser.objects.all().order_by('-added_date')[:15]
+
+        # Efficiency Metric: Cache Hit Rate
+        # Formula: cache_reads / (cache_reads + input_tokens) — capped at 100%
+        total_reads = (context['total_cache'] or 0) + (context['total_in'] or 0)
+        raw_rate = round((context['total_cache'] / total_reads) * 100, 1) if total_reads > 0 else 0
+        context['cache_hit_rate'] = min(raw_rate, 100.0)
+
+        return context
+
+
+class OpenAIAnalyticsView(LoginRequiredMixin, TemplateView):
+    """
+    Dedicated dashboard for OpenAI usage and cost analytics.
+    Strictly separated from Anthropic data.
+    """
+    template_name = 'dashboard/openai_dashboard.html'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        from django.db.models import Sum
+        from decimal import Decimal
+        from datetime import timedelta
+        from django.utils import timezone
+        from .models import (
+            OpenAIOrganization, OpenAIProject, OpenAIAPIKey, 
+            OpenAIUsageAnalytics, OpenAICostReport, UsageAlert
+        )
+
+        try:
+            # 1. Dynamic Date Range Filtering
+            today = timezone.now().date()
+            default_start = today - timedelta(days=180)
+            
+            start_date_str = self.request.GET.get('start_date')
+            end_date_str = self.request.GET.get('end_date')
+            
+            try:
+                start_date = datetime.datetime.strptime(start_date_str, '%Y-%m-%d').date() if start_date_str else default_start
+                end_date = datetime.datetime.strptime(end_date_str, '%Y-%m-%d').date() if end_date_str else today
+            except ValueError:
+                start_date = default_start
+                end_date = today
+                
+            context['start_date'] = start_date.strftime('%Y-%m-%d')
+            context['end_date'] = end_date.strftime('%Y-%m-%d')
+            
+            # 2. Org Summary
+            org = OpenAIOrganization.objects.first()
+            context['org'] = org
+            
+            # 3. Aggregate Usage (Tokens)
+            usage = OpenAIUsageAnalytics.objects.filter(date__range=[start_date, end_date])
+            token_metrics = usage.aggregate(
+                t_in=Sum('input_tokens'),
+                t_out=Sum('output_tokens'),
+                t_req=Sum('num_requests'),
+                t_cache=Sum('cached_tokens')
+            )
+            context['total_in'] = token_metrics['t_in'] or 0
+            context['total_out'] = token_metrics['t_out'] or 0
+            context['total_requests'] = token_metrics['t_req'] or 0
+            context['total_cache'] = token_metrics['t_cache'] or 0
+            
+             # 4. Total Spend (Filtered)
+            cost_report_all = OpenAICostReport.objects.filter(date__range=[start_date, end_date])
+            official_cost = cost_report_all.aggregate(total=Sum('cost'))['total'] or Decimal('0')
+            
+            # Fallback estimation if official cost is 0 but tokens exist
+            if official_cost == 0 and (context['total_in'] > 0 or context['total_out'] > 0):
+                # Rough estimate: $0.15 per 1M tokens (blended rate)
+                estimated = Decimal(str(((context['total_in'] + context['total_out']) / 1000000) * 0.15))
+                context['total_usage_spend'] = estimated.quantize(Decimal('0.01'))
+                context['is_estimated'] = True
+            else:
+                context['total_usage_spend'] = official_cost
+                context['is_estimated'] = False
+
+            # 5. Project Breakdown
+            context['cost_by_project'] = list(cost_report_all.values('project__name').annotate(
+                total_cost=Sum('cost')
+            ).order_by('-total_cost'))
+
+            # 6. Model Breakdown (STRICT RECONCILIATION - No Double Counting)
+            # Start with cost reports as the source of truth for dollars
+            cost_items = cost_report_all.values('line_item').annotate(
+                total_cost_val=Sum('cost')
+            ).order_by('-total_cost_val')
+
+            # Pre-calculate usage aggregates to map them
+            usage_map = {
+                u['model']: u for u in usage.values('model').annotate(
+                    t_in=Sum('input_tokens'),
+                    t_out=Sum('output_tokens'),
+                    t_cache=Sum('cached_tokens'),
+                    t_req=Sum('num_requests')
+                )
+            }
+
+            model_usage = []
+            for item in cost_items:
+                li_name = item['line_item']
+                
+                # Find the best matching usage data
+                # We try exact match first, then partial
+                match = usage_map.get(li_name)
+                if not match:
+                    # Look for a usage model name contained in the line_item
+                    for m_name in usage_map:
+                        if m_name in li_name:
+                            match = usage_map[m_name]
+                            break
+                
+                model_usage.append({
+                    'model': li_name,
+                    'total_cost_val': item['total_cost_val'],
+                    'total_in': match['t_in'] if match else 0,
+                    'total_out': match['t_out'] if match else 0,
+                    'total_cached': match['t_cache'] if match else 0,
+                    'count': match['t_req'] if match else 0,
+                    'is_cost_only': not bool(match)
+                })
+
+            context['cost_by_model'] = model_usage
+
+            # 7. Daily Trends (Filtered)
+            daily_trends_qs = cost_report_all.values('date').annotate(
+                total_cost=Sum('cost')
+            ).order_by('date')
+            context['daily_trends'] = list(daily_trends_qs)
+
+            # 8. Infrastructure & Team (Governance)
+            from django.contrib.auth.models import User
+            from .models import ProjectMember
+            
+            # Admins (Superusers)
+            context['org_admins'] = User.objects.filter(is_superuser=True).order_by('date_joined')[:5]
+            
+            # Developers on these projects
+            all_projects = OpenAIProject.objects.all()
+            active_project_ids = [p.id for p in all_projects]
+            context['team_members'] = User.objects.filter(
+                project_memberships__project_id__in=active_project_ids
+            ).distinct().order_by('username')[:12]
+
+            context['projects'] = OpenAIProject.objects.all().order_by('name')
+            context['api_keys'] = OpenAIAPIKey.objects.all().select_related('project').order_by('-created_at')
+            context['alerts'] = UsageAlert.objects.filter(provider='openai')[:10]
+
+            # Efficiency Score
+            total_tokens = (context['total_in'] or 0) + (context['total_out'] or 0)
+            context['cache_hit_rate'] = round((context['total_cache'] / total_tokens * 100), 1) if total_tokens > 0 else 0
+
+        except Exception as e:
+            print(f"DEBUG: OpenAI Analytics View Error: {e}")
+            context['error_msg'] = str(e)
+            context['total_in'] = 0
+            context['total_out'] = 0
+            context['total_requests'] = 0
+            context['total_usage_spend'] = Decimal('0')
+            context['cache_hit_rate'] = 0
 
         return context
 
@@ -2291,9 +2472,15 @@ class ProviderIntegrationView(LoginRequiredMixin, TemplateView):
         is_valid = True
         try:
             if provider == 'openai':
-                # For OpenAI, both standard and admin keys should be able to hit /models
-                resp = requests.get('https://api.openai.com/v1/models', headers={'Authorization': f'Bearer {admin_key}'}, timeout=5)
+                # For Admin keys, we should check an organizational endpoint
+                resp = requests.get('https://api.openai.com/v1/organization/projects', 
+                                  headers={'Authorization': f'Bearer {admin_key}'}, timeout=5)
                 is_valid = resp.status_code == 200
+                if not is_valid:
+                    # Fallback for standard keys
+                    resp = requests.get('https://api.openai.com/v1/models', 
+                                      headers={'Authorization': f'Bearer {admin_key}'}, timeout=5)
+                    is_valid = resp.status_code == 200
             elif provider == 'anthropic':
                 headers = {'x-api-key': admin_key, 'anthropic-version': '2023-06-01'}
                 # Try Admin Endpoint first
@@ -2355,4 +2542,48 @@ class BillingAnalyticsView(LoginRequiredMixin, TemplateView):
     """
     def get(self, request, *args, **kwargs):
         return redirect('billing_hub')
+
+
+@login_required
+@require_POST
+def batch_group_configs(request):
+    """
+    Updates the group_name for a selection of configurations.
+    This creates a local 'group' or 'set' within the version page.
+    """
+    config_ids = request.POST.getlist('config_ids[]')
+    group_name = request.POST.get('group_name', '').strip().upper()
+
+    if not config_ids:
+        messages.error(request, "No configurations selected.")
+        return redirect(request.META.get('HTTP_REFERER', 'projects'))
+
+    if not group_name:
+        messages.error(request, "Group name is required.")
+        return redirect(request.META.get('HTTP_REFERER', 'projects'))
+
+    updated_count = Config.objects.filter(id__in=config_ids).update(group_name=group_name)
+    
+    messages.success(request, f"Successfully grouped {updated_count} configurations under '{group_name}'.")
+    return redirect(request.META.get('HTTP_REFERER', 'projects'))
+
+
+@login_required
+@require_POST
+def move_config_group(request, pk):
+    """
+    Updates the group_name for a single configuration via AJAX.
+    """
+    import json
+    try:
+        data = json.loads(request.body)
+        group_name = data.get('group_name', '').strip().upper()
+        
+        config = get_object_or_404(Config, pk=pk)
+        config.group_name = group_name
+        config.save()
+        
+        return JsonResponse({'status': 'success', 'group_name': group_name})
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
 

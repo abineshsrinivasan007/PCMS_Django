@@ -359,7 +359,11 @@
 
             {% if group.grouper %}
             <!-- === NAMED GROUP CARD (e.g. DATABASE) === -->
-            <div id="cfg-group-{{ group.grouper|slugify }}" class="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
+            <div id="cfg-group-{{ group.grouper|slugify }}" 
+                 class="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden transition-all"
+                 ondragover="handleDragOver(event)"
+                 ondragleave="handleDragLeave(event)"
+                 ondrop="handleDrop(event, '{{ group.grouper|escapejs }}')">
                 <!-- Group Card Header -->
                 <div class="px-6 py-4 border-b border-gray-50 flex items-center justify-between">
                     <div class="flex items-center gap-3">
@@ -398,6 +402,9 @@
                 <table class="w-full">
                     <thead class="bg-gray-50/70 border-b border-gray-100">
                         <tr>
+                            <th class="pl-6 pr-2 py-2.5 w-4 bg-gray-50/70">
+                                <input type="checkbox" onchange="toggleSelectAll(this)" class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                            </th>
                             <th class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">Key</th>
                             <th class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">Value</th>
                             <th class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">Type</th>
@@ -407,7 +414,21 @@
                     </thead>
                     <tbody class="divide-y divide-gray-50">
                         {% for c in group.list %}
-                        <tr class="hover:bg-gray-50/50 transition-colors group">
+                        <tr class="hover:bg-gray-50/50 transition-colors group relative cursor-move" 
+                            draggable="true" 
+                            ondragstart="handleDragStart(event, {{ c.id }})"
+                            id="cfg-row-{{ c.id }}">
+                            <td class="pl-6 pr-0 py-4 w-4">
+                                <div class="text-gray-300 hover:text-gray-500 transition-colors">
+                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                        <path d="M7 2a2 2 0 10.001 4.001A2 2 0 007 2zm0 6a2 2 0 10.001 4.001A2 2 0 007 8zm0 6a2 2 0 10.001 4.001A2 2 0 007 14zm6-12a2 2 0 10.001 4.001A2 2 0 0013 2zm0 6a2 2 0 10.001 4.001A2 2 0 0013 8zm0 6a2 2 0 10.001 4.001A2 2 0 0013 14z"></path>
+                                    </svg>
+                                </div>
+                            </td>
+                            <td class="px-2 py-4 w-4">
+                                <input type="checkbox" name="selected_configs" value="{{ c.id }}" onchange="updateSelection()"
+                                    class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                            </td>
                             <td class="px-6 py-4">
                                 <code class="text-xs font-black text-gray-950 uppercase tracking-wide">{{ c.key }}</code>
                             </td>
@@ -447,7 +468,11 @@
 
             {% else %}
             <!-- === GENERAL / COMMON CONFIG CARD (no group_name) === -->
-            <div id="cfg-group-general" class="bg-white border border-gray-200 border-dashed rounded-2xl shadow-sm overflow-hidden">
+            <div id="cfg-group-general" 
+                 class="bg-white border border-gray-200 border-dashed rounded-2xl shadow-sm overflow-hidden transition-all"
+                 ondragover="handleDragOver(event)"
+                 ondragleave="handleDragLeave(event)"
+                 ondrop="handleDrop(event, '')">
                 <!-- General Config Header -->
                 <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                     <div class="flex items-center gap-3">
@@ -471,6 +496,9 @@
                 <table class="w-full">
                     <thead class="bg-gray-50/70 border-b border-gray-100">
                         <tr>
+                            <th class="pl-6 pr-2 py-2.5 w-4 bg-gray-50/70">
+                                <input type="checkbox" onchange="toggleSelectAll(this)" class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                            </th>
                             <th class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">Key</th>
                             <th class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">Value</th>
                             <th class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">Type</th>
@@ -480,7 +508,21 @@
                     </thead>
                     <tbody class="divide-y divide-gray-50">
                         {% for c in group.list %}
-                        <tr class="hover:bg-gray-50/50 transition-colors group">
+                        <tr class="hover:bg-gray-50/50 transition-colors group relative cursor-move" 
+                            draggable="true" 
+                            ondragstart="handleDragStart(event, {{ c.id }})"
+                            id="cfg-row-{{ c.id }}">
+                            <td class="pl-6 pr-0 py-4 w-4">
+                                <div class="text-gray-300 hover:text-gray-500 transition-colors">
+                                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                        <path d="M7 2a2 2 0 10.001 4.001A2 2 0 007 2zm0 6a2 2 0 10.001 4.001A2 2 0 007 8zm0 6a2 2 0 10.001 4.001A2 2 0 007 14zm6-12a2 2 0 10.001 4.001A2 2 0 0013 2zm0 6a2 2 0 10.001 4.001A2 2 0 0013 8zm0 6a2 2 0 10.001 4.001A2 2 0 0013 14z"></path>
+                                    </svg>
+                                </div>
+                            </td>
+                            <td class="px-2 py-4 w-4">
+                                <input type="checkbox" name="selected_configs" value="{{ c.id }}" onchange="updateSelection()"
+                                    class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                            </td>
                             <td class="px-6 py-4">
                                 <code class="text-xs font-black text-gray-950 uppercase tracking-wide">{{ c.key }}</code>
                             </td>
@@ -536,6 +578,28 @@
         </div>
     </div>
 </div>
+
+<!-- ── SELECTION ACTION BAR (Floating) ── -->
+<div id="selectionBar" class="fixed bottom-8 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-6 py-4 rounded-2xl shadow-2xl z-[90] flex items-center gap-8 border border-gray-800 transition-all transform translate-y-32 opacity-0">
+    <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-xs font-black" id="selectionCount">0</div>
+        <div class="text-[10px] font-black uppercase tracking-widest text-gray-400">Items Selected</div>
+    </div>
+    
+    <div class="h-6 w-[1px] bg-gray-800"></div>
+    
+    <div class="flex items-center gap-3">
+        <button onclick="openGroupConfigsModal()" class="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold transition-all">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+            Group Selected
+        </button>
+        <button onclick="clearSelection()" class="text-[10px] font-black uppercase tracking-widest text-gray-500 hover:text-white transition-all">
+            Clear Selection
+        </button>
+    </div>
+</div>
+
+{% include 'dashboard/components/group_configs_modal.html' %}
 
 {% block scripts %}
 <script>
@@ -726,6 +790,135 @@
             {% endif %}
         }
     });
+
+    // --- SELECTION LOGIC ---
+    function toggleSelectAll(master) {
+        const checkboxes = document.querySelectorAll('input[name="selected_configs"]');
+        checkboxes.forEach(cb => {
+            cb.checked = master.checked;
+            updateRowStyle(cb);
+        });
+        updateSelection();
+    }
+
+    function updateRowStyle(cb) {
+        const row = cb.closest('tr');
+        if (cb.checked) {
+            row.classList.add('bg-indigo-50/30');
+        } else {
+            row.classList.remove('bg-indigo-50/30');
+        }
+    }
+
+    function updateSelection() {
+        const checkboxes = document.querySelectorAll('input[name="selected_configs"]:checked');
+        const count = checkboxes.length;
+        const bar = document.getElementById('selectionBar');
+        const countEl = document.getElementById('selectionCount');
+
+        checkboxes.forEach(cb => updateRowStyle(cb));
+        // Also update unselected in case they were de-selected
+        document.querySelectorAll('input[name="selected_configs"]:not(:checked)').forEach(cb => updateRowStyle(cb));
+
+        if (count > 0) {
+            countEl.textContent = count;
+            bar.classList.remove('translate-y-32', 'opacity-0');
+            bar.classList.add('translate-y-0', 'opacity-100');
+        } else {
+            bar.classList.add('translate-y-32', 'opacity-0');
+            bar.classList.remove('translate-y-0', 'opacity-100');
+        }
+    }
+
+    function clearSelection() {
+        document.querySelectorAll('input[onchange="toggleSelectAll(this)"]').forEach(m => m.checked = false);
+        document.querySelectorAll('input[name="selected_configs"]').forEach(cb => {
+            cb.checked = false;
+            updateRowStyle(cb);
+        });
+        updateSelection();
+    }
+
+    function openGroupConfigsModal() {
+        const selectedIds = Array.from(document.querySelectorAll('input[name="selected_configs"]:checked')).map(cb => cb.value);
+        const container = document.getElementById('selectedConfigsContainer');
+        container.innerHTML = '';
+        
+        selectedIds.forEach(id => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'config_ids[]';
+            input.value = id;
+            container.appendChild(input);
+        });
+
+        document.getElementById('groupConfigsModal').classList.remove('hidden');
+    }
+
+    // --- DRAG AND DROP LOGIC ---
+    function handleDragStart(e, configId) {
+        e.dataTransfer.setData('configId', configId);
+        e.dataTransfer.effectAllowed = 'move';
+        
+        // Add styling to the being-dragged row
+        const row = document.getElementById('cfg-row-' + configId);
+        row.style.opacity = '0.4';
+        row.classList.add('ring-2', 'ring-indigo-500', 'ring-inset');
+    }
+
+    function handleDragOver(e) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        
+        // Highlight the drop target
+        const target = e.currentTarget;
+        target.classList.add('ring-2', 'ring-indigo-600', 'ring-offset-2', 'bg-indigo-50/10');
+    }
+
+    function handleDragLeave(e) {
+        const target = e.currentTarget;
+        target.classList.remove('ring-2', 'ring-indigo-600', 'ring-offset-2', 'bg-indigo-50/10');
+    }
+
+    async function handleDrop(e, groupName) {
+        e.preventDefault();
+        const configId = e.dataTransfer.getData('configId');
+        const target = e.currentTarget;
+        
+        // Remove highlight
+        target.classList.remove('ring-2', 'ring-indigo-600', 'ring-offset-2', 'bg-indigo-50/10');
+        
+        // Reset row style
+        const row = document.getElementById('cfg-row-' + configId);
+        if (row) {
+            row.style.opacity = '1';
+            row.classList.remove('ring-2', 'ring-indigo-500', 'ring-inset');
+        }
+
+        if (!configId) return;
+
+        try {
+            const response = await fetch(`/configs/${configId}/move/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCSRFToken(),
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ group_name: groupName })
+            });
+
+            if (response.ok) {
+                // Success - reload page to show updated groups
+                window.location.reload();
+            } else {
+                const data = await response.json();
+                alert('Error moving config: ' + data.message);
+            }
+        } catch (error) {
+            console.error('Drop error:', error);
+            alert('Failed to move configuration.');
+        }
+    }
 </script>
 {% endblock %}
 

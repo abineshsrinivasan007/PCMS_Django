@@ -1,0 +1,252 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}OpenAI Analytics | ConfigHub{% endblock %}
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+    .glass-card {
+        background: rgba(255, 255, 255, 0.9);
+        backdrop-filter: blur(10px);
+    }
+
+    .custom-scrollbar::-webkit-scrollbar {
+        width: 3px;
+    }
+
+    .custom-scrollbar::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: #e5e7eb;
+        border-radius: 10px;
+    }
+</style>
+{% endblock %}
+{% block content %}
+<div class="min-h-screen bg-[#f8fafc] p-5">
+
+    <!-- Compact Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+        <div class="flex items-center gap-3">
+            <a href="{% url 'billing_hub' %}" class="group flex items-center justify-center w-8 h-8 rounded-lg border border-gray-200 bg-white hover:border-gray-900 hover:bg-gray-50 transition-all duration-200 shadow-sm" title="Return to Billing Hub">
+                <svg class="w-4 h-4 text-gray-400 group-hover:text-gray-900" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+            </a>
+            <div class="w-8 h-8 bg-black rounded-lg flex items-center justify-center text-white shrink-0 shadow-sm">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5153-4.9066 6.0462 6.0462 0 0 0-3.9998-3.0417 5.9177 5.9177 0 0 0-5.1877.8356 5.8962 5.8962 0 0 0-4.665-2.0889 5.9521 5.9521 0 0 0-5.2511 3.1255 5.9677 5.9677 0 0 0-1.4227 4.7067 6.0044 6.0044 0 0 0 1.5719 4.4477 6.0177 6.0177 0 0 0 .5151 4.9068 6.0465 6.0465 0 0 0 4.0035 3.0459 5.9112 5.9112 0 0 0 5.1839-.8356 5.8936 5.8936 0 0 0 4.665 2.089 5.9508 5.9508 0 0 0 5.2511-3.1256 5.9675 5.9675 0 0 0 1.4227-4.7067 6.0044 6.0044 0 0 0-1.5719-4.4478z" />
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-sm font-black text-gray-900 tracking-tight">OpenAI Intelligence</h1>
+                <p class="text-[8px] font-black text-gray-400 uppercase tracking-widest mt-0.5">OpenAI Admin API · Live Feed</p>
+            </div>
+        </div>
+
+        <form method="GET" class="flex items-center gap-3 bg-white px-3 py-1.5 rounded-xl border border-gray-100 shadow-sm">
+            <div class="flex items-center gap-2">
+                <span class="text-[8px] font-black text-gray-300 uppercase">From</span>
+                <input type="date" name="start_date" value="{{ start_date }}" class="text-[10px] font-bold text-gray-900 border-0 p-0 focus:ring-0 bg-transparent">
+            </div>
+            <div class="w-px h-3.5 bg-gray-100"></div>
+            <div class="flex items-center gap-2">
+                <span class="text-[8px] font-black text-gray-300 uppercase">To</span>
+                <input type="date" name="end_date" value="{{ end_date }}" class="text-[10px] font-bold text-gray-900 border-0 p-0 focus:ring-0 bg-transparent">
+            </div>
+            <button type="submit" class="ml-2 w-7 h-7 rounded-lg bg-gray-900 text-white flex items-center justify-center hover:bg-black transition-all">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+            </button>
+        </form>
+    </div>
+
+    <!-- ── Metric Cards (Compact) ────────────────────────────────────────── -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-gray-100 flex flex-col justify-center">
+            <div class="text-[8px] font-black text-emerald-500 uppercase tracking-widest mb-1">Tokens In</div>
+            <div class="text-xl font-black text-gray-900 tabular-nums">{{ total_in|default:0|floatformat:0 }}</div>
+            <div class="text-[8px] text-gray-400 font-medium italic mt-0.5">Prompt processing</div>
+        </div>
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-gray-100 flex flex-col justify-center">
+            <div class="text-[8px] font-black text-indigo-500 uppercase tracking-widest mb-1">Tokens Out</div>
+            <div class="text-xl font-black text-gray-900 tabular-nums">{{ total_out|default:0|floatformat:0 }}</div>
+            <div class="text-[8px] text-gray-400 font-medium italic mt-0.5">Generation text</div>
+        </div>
+        <div class="bg-white rounded-xl p-4 shadow-sm border border-gray-100 flex flex-col justify-center">
+            <div class="text-[8px] font-black text-gray-400 uppercase tracking-widest mb-1">Cache Savings</div>
+            <div class="text-xl font-black text-gray-900 tabular-nums">{{ total_cache|default:0|floatformat:0 }}</div>
+            <div class="text-[8px] text-gray-400 font-medium italic mt-0.5">Context reuse</div>
+        </div>
+        <div class="bg-gray-900 rounded-xl p-4 shadow-md flex flex-col justify-center">
+            <div class="text-[8px] font-black text-amber-400 uppercase tracking-widest mb-1">Total Spend</div>
+            <div class="text-xl font-black text-white tabular-nums">${{ total_usage_spend|default:0|floatformat:2 }}
+            </div>
+            <div class="text-[8px] text-gray-400 font-medium italic mt-0.5">{{ start_date }} to {{ end_date }}</div>
+        </div>
+    </div>
+
+    <!-- ── Main Chart (Condensed) ──────────────────────────────────────── -->
+    <div class="bg-white rounded-2xl border border-gray-100 shadow-sm mb-5 overflow-hidden">
+        <div class="px-6 py-3 border-b border-gray-50 flex items-center justify-between">
+            <h2 class="text-[10px] font-black text-gray-900 uppercase tracking-widest">Daily Financial Trend</h2>
+            <div class="flex items-center gap-3">
+                <div class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+                    <span class="text-[9px] font-black text-gray-400 uppercase">Cost ($)</span>
+                </div>
+            </div>
+        </div>
+        <div class="p-5">
+            <div class="relative h-[220px]">
+                <canvas id="dailyChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Bottom Section (Dual Column) ────────────────────────────────── -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+        <!-- Model Breakdown -->
+        <!-- Model Distribution Card -->
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col h-[320px]">
+            <div class="px-6 py-4 border-b border-gray-50 bg-gray-50/30">
+                <h2 class="text-[11px] font-black text-gray-900 uppercase tracking-widest flex items-center gap-2">
+                    <svg class="w-3.5 h-3.5 text-violet-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
+                    </svg>
+                    Model Distribution
+                </h2>
+            </div>
+            <div class="p-6 flex items-center gap-8 flex-1 overflow-hidden">
+                <div class="relative h-44 w-44 shrink-0">
+                    <canvas id="costChart"></canvas>
+                </div>
+                <div class="flex-1 w-full space-y-2 custom-scrollbar overflow-y-auto max-h-full pr-2" id="costLegend">
+                </div>
+            </div>
+        </div>
+
+        <!-- API Key Audit Table -->
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col h-[320px]">
+            <div class="px-6 py-4 border-b border-gray-50 flex items-center justify-between bg-gray-50/30">
+                <h2 class="text-[11px] font-black text-gray-900 uppercase tracking-widest flex items-center gap-2">
+                    <svg class="w-3.5 h-3.5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                    </svg>
+                    API Key Vault
+                </h2>
+                <span class="text-[9px] font-bold text-gray-400 uppercase tracking-tighter">{{ api_keys|length }} Active
+                    Keys</span>
+            </div>
+            <div class="overflow-y-auto flex-1 custom-scrollbar">
+                <table class="w-full text-left border-collapse">
+                    <thead class="sticky top-0 bg-white/95 backdrop-blur shadow-sm z-10">
+                        <tr>
+                            <th
+                                class="px-6 py-3 text-[9px] font-black text-gray-400 uppercase tracking-widest border-b border-gray-50">
+                                Key Label</th>
+                            <th
+                                class="px-6 py-3 text-[9px] font-black text-gray-400 uppercase tracking-widest border-b border-gray-50">
+                                Project</th>
+                            <th
+                                class="px-6 py-3 text-[9px] font-black text-gray-400 uppercase tracking-widest border-b border-gray-50 text-right">
+                                Security</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-50">
+                        {% for key in api_keys %}
+                        <tr class="hover:bg-gray-50/50 transition-colors">
+                            <td class="px-6 py-3">
+                                <div class="text-[11px] font-black text-gray-900">{{ key.name|default:"Primary Admin" }}</div>
+                                <div class="text-[9px] font-mono text-gray-400 mt-1">{{ key.redacted_value|default:"••••••••"|truncatechars:18 }}</div>
+                            </td>
+                            <td class="px-6 py-3 text-[10px] font-bold text-gray-600">{{ key.project.name|default:"Organization" }}</td>
+                            <td class="px-6 py-3 text-right">
+                                <span
+                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 text-[8px] font-black uppercase ring-1 ring-emerald-100">
+                                    <span class="w-1 h-1 rounded-full bg-emerald-500"></span>
+                                    Encrypted
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+</div>
+</div>
+
+<script>
+    // --- Chart configs with High Density settings ---
+    const dailyLabels = [ {% for d in daily_trends %}"{{ d.date|date:'M d' }}"{% if not forloop.last %},{% endif %}{% endfor %} ];
+    const dailyCost = [ {% for d in daily_trends %}{{ d.total_cost|default:0 }}{% if not forloop.last %},{% endif %}{% endfor %} ];
+
+    new Chart(document.getElementById('dailyChart'), {
+        type: 'line',
+        data: {
+            labels: dailyLabels,
+            datasets: [{
+                data: dailyCost,
+                borderColor: '#6366f1',
+                borderWidth: 3,
+                pointRadius: 0,
+                fill: true,
+                tension: 0.4,
+                backgroundColor: ctx => {
+                    const c = ctx.chart; const { ctx: x, chartArea: a } = c; if (!a) return null;
+                    const g = x.createLinearGradient(0, a.bottom, 0, a.top);
+                    g.addColorStop(0, 'rgba(99,102,241,0)'); g.addColorStop(1, 'rgba(99,102,241,0.08)');
+                    return g;
+                }
+            }]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: { legend: { display: false }, tooltip: { backgroundColor: '#111827', padding: 10, cornerRadius: 8 } },
+            scales: {
+                x: { grid: { display: false }, ticks: { font: { size: 9, weight: '700' }, color: '#9ca3af', autoSkip: true, maxTicksLimit: 10 } },
+                y: { grid: { color: '#f1f5f9', drawBorder: false }, ticks: { font: { size: 9, weight: '700' }, color: '#9ca3af', callback: v => '$' + v } }
+            }
+        }
+    });
+
+    const costLabels = [ {% for m in cost_by_model %}"{{ m.model|truncatechars:18 }}"{% if not forloop.last %},{% endif %}{% endfor %} ];
+    const costData = [ {% for m in cost_by_model %}{{ m.total_cost_val|default:0 }}{% if not forloop.last %},{% endif %}{% endfor %} ];
+    const palette = ['#6366f1', '#a78bfa', '#22d3ee', '#fbbf24', '#f87171', '#38bdf8', '#ec4899'];
+
+    if (costLabels.length > 0 && costData.some(v => v > 0)) {
+        new Chart(document.getElementById('costChart'), {
+            type: 'doughnut',
+            data: { labels: costLabels, datasets: [{ data: costData, backgroundColor: palette, borderWidth: 0, hoverOffset: 8 }] },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '80%', plugins: { legend: { display: false } } }
+        });
+        const leg = document.getElementById('costLegend');
+        const total = costData.reduce((a, b) => a + b, 0);
+        costLabels.forEach((l, i) => {
+            const pct = total > 0 ? ((costData[i] / total) * 100).toFixed(1) : 0;
+            leg.innerHTML += `
+      <div class="flex items-center justify-between text-[10px]">
+        <div class="flex items-center gap-2 truncate">
+          <span class="w-2 h-2 rounded-full shrink-0" style="background:${palette[i % palette.length]}"></span>
+          <span class="font-black text-gray-700 truncate">${l}</span>
+        </div>
+        <div class="flex items-center gap-2 ml-4">
+          <span class="font-black text-gray-900">$${costData[i].toFixed(2)}</span>
+          <span class="text-gray-300 w-8 text-right">${pct}%</span>
+        </div>
+      </div>`;
+        });
+    }
+</script>
+{% endblock %}
