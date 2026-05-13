@@ -6,7 +6,9 @@ from .models import (
     Project, Version, ApiKey, Config, Client, AuditLog, ConfigTemplate, SiteCredential, ProjectMember,
     AnthropicOrganization, AnthropicUser, AnthropicWorkspace, AnthropicAPIKey, 
     AnthropicUsageAnalytics, AnthropicRateLimit, DailyCostSummary, ApiKeyCostSummary, 
-    ProviderSubscription, UsageAlert
+    ProviderSubscription, UsageAlert, ProviderModelUsage, DailyUsageMetric,
+    OpenAIOrganization, OpenAIProject, OpenAIAPIKey, OpenAIUsageAnalytics, OpenAICostReport, ApiKeyRotationHistory,
+    AnthropicCostReport, ProjectUsage
 )
 from .permissions import user_can, get_user_projects, is_admin
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -17,7 +19,12 @@ from django.views.decorators.csrf import csrf_exempt
 from django.contrib import messages
 from django.utils.text import slugify
 from django.utils import timezone
-from datetime import timedelta
+from datetime import datetime, timedelta
+from django.db.models import Sum, Count, Q, Avg
+from decimal import Decimal
+import json
+import threading
+import secrets
 
 
 def mask_secret(value):
@@ -47,8 +54,8 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         context['total_templates'] = ConfigTemplate.objects.count()
         context['total_users'] = 75  # Matching the requested layout
         context['active_users'] = 1  # Matching the requested layout
-        context['audit_logs'] = AuditLog.objects.order_by('-timestamp')[:5]
-        context['recent_activity'] = AuditLog.objects.order_by('-timestamp')[:6]
+        context['audit_logs'] = AuditLog.objects.select_related('user').order_by('-timestamp')[:5]
+        context['recent_activity'] = AuditLog.objects.select_related('user').order_by('-timestamp')[:6]
         
         # Dynamic analytics based on selected range (7, 30, 90)
         days_range = int(self.request.GET.get('range', '7'))
@@ -2210,6 +2217,50 @@ def reset_user_password(request, user_pk):
 #  USAGE & BILLING ANALYTICS (Enterprise Hub)
 # ═══════════════════════════════════════════════════════════════════════════
 
+from datetime import datetime, timedelta
+from django.utils import timezone
+
+def get_date_range(request):
+    """
+    Common helper to extract start/end dates from request query params.
+    Supports presets: weekly, monthly, quarterly, yearly, all.
+    """
+    period = request.GET.get('period', 'monthly')
+    today = timezone.now().date()
+    
+    start_date = None
+    end_date = today
+    
+    if period == 'weekly':
+        start_date = today - timedelta(days=7)
+    elif period == 'monthly':
+        start_date = today.replace(day=1)
+    elif period == 'quarterly':
+        # Approx 90 days or current quarter
+        start_date = today - timedelta(days=90)
+    elif period == 'yearly':
+        start_date = today.replace(month=1, day=1)
+    elif period == 'custom':
+        start_str = request.GET.get('start_date')
+        end_str = request.GET.get('end_date')
+        try:
+            if start_str: start_date = datetime.strptime(start_str, '%Y-%m-%d').date()
+            if end_str: end_date = datetime.strptime(end_str, '%Y-%m-%d').date()
+            
+            # Robustness: Swap if user entered them in the wrong order
+            if start_date and end_date and start_date > end_date:
+                start_date, end_date = end_date, start_date
+        except ValueError:
+            pass
+    elif period == 'all':
+        start_date = today - timedelta(days=365*2) # 2 years back
+
+    # Default fallback
+    if not start_date:
+        start_date = today.replace(day=1) # Default to month-to-date
+        
+    return start_date, end_date, period
+
 class BillingHubView(LoginRequiredMixin, ListView):
     """
     Main dashboard for tracking multi-provider API spend and budgets.
@@ -2224,37 +2275,19 @@ class BillingHubView(LoginRequiredMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        from django.db.models import Sum
-        from decimal import Decimal
+        start_date, end_date, period = get_date_range(self.request)
+        context.update({'start_date': start_date.strftime('%Y-%m-%d'), 'end_date': end_date.strftime('%Y-%m-%d'), 'period': period})
 
         subs_data = []
         for sub in context['subscriptions']:
-            # Calculate current spend for the current month
-            current_month = timezone.now().strftime("%Y-%m")
-            
             if sub.provider_name == 'anthropic':
-                from .models import DailyCostSummary
-                # Calculate verified spend for the last 180 days
-                verified_window = timezone.now().date() - timedelta(days=180)
-                result = DailyCostSummary.objects.filter(
-                    date__gte=verified_window
-                ).aggregate(total=Sum('total_cost'))
-                spend = result.get('total') or Decimal('0')
+                spend = DailyCostSummary.objects.filter(date__range=[start_date, end_date]).aggregate(total=Sum('total_cost'))['total'] or Decimal('0')
             elif sub.provider_name == 'openai':
-                from .models import OpenAICostReport
-                # Calculate verified spend for the last 180 days (matches Analytics default)
-                verified_window = timezone.now().date() - timedelta(days=180)
-                result = OpenAICostReport.objects.filter(
-                    date__gte=verified_window
-                ).aggregate(total=Sum('cost'))
-                spend = result.get('total') or Decimal('0')
+                spend = OpenAICostReport.objects.filter(date__range=[start_date, end_date]).aggregate(total=Sum('cost'))['total'] or Decimal('0')
             else:
                 spend = Decimal('0')
 
-            usage_pct = 0
-            if sub.monthly_budget > 0:
-                usage_pct = int((spend / sub.monthly_budget) * 100)
-
+            usage_pct = int((spend / sub.monthly_budget) * 100) if sub.monthly_budget > 0 else 0
             subs_data.append({
                 'provider_name': sub.provider_name,
                 'subscription_label': sub.subscription_label,
@@ -2276,13 +2309,11 @@ class AnthropicAnalyticsView(LoginRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        from django.db.models import Sum
-        from decimal import Decimal
-        from datetime import timedelta
+        start_date, end_date, period = get_date_range(self.request)
+        context.update({'start_date': start_date.strftime('%Y-%m-%d'), 'end_date': end_date.strftime('%Y-%m-%d'), 'period': period})
 
-        # 1. Total Metrics (Last 30 Days)
-        thirty_days_ago = timezone.now().date() - timedelta(days=30)
-        usage = AnthropicUsageAnalytics.objects.filter(date__gte=thirty_days_ago)
+        # 1. Total Metrics (Filtered)
+        usage = AnthropicUsageAnalytics.objects.filter(date__range=[start_date, end_date])
         
         # Using explicit names for clarity: Total In = Input + Cache Creation
         metrics = usage.aggregate(
@@ -2296,33 +2327,38 @@ class AnthropicAnalyticsView(LoginRequiredMixin, TemplateView):
         context['total_cache'] = metrics['t_cache_read'] or 0
         
         # Use ACTUAL billing data from Cost Report for the top card (not estimations)
-        from .models import AnthropicCostReport
-        actual_costs = AnthropicCostReport.objects.filter(period_start__gte=thirty_days_ago)
+        actual_costs = AnthropicCostReport.objects.filter(period_start__gte=start_date, period_end__lte=end_date)
         context['total_usage_spend'] = actual_costs.aggregate(total=Sum('actual_cost'))['total'] or Decimal('0')
 
-        # Keep DailyCostSummary for granular charting (Daily Trends / Model Breakdown)
-        costs = DailyCostSummary.objects.filter(date__gte=thirty_days_ago, model__startswith='claude-')
-
-        # 2. Daily Trends for Chart
-        daily_trends = costs.values('date').annotate(
+        # 2. Daily Trends (Filtered)
+        # We group by date to show the line chart
+        daily_trends = usage.values('date').annotate(
             total_in=Sum('input_tokens'),
-            total_out=Sum('output_tokens'),
-            total_cost=Sum('total_cost')
+            total_out=Sum('output_tokens')
         ).order_by('date')
-        context['daily_trends'] = daily_trends
+        context['daily_trends'] = list(daily_trends)
 
-        # 3. Per-Model Breakdown
-        context['cost_by_model'] = costs.values('model').annotate(
+        # 3. Model Distribution (Filtered)
+        cost_by_model = DailyCostSummary.objects.filter(date__range=[start_date, end_date]).values('model').annotate(
+            total_cost=Sum('total_cost'),
             total_in=Sum('input_tokens'),
-            total_out=Sum('output_tokens'),
-            total_cost=Sum('total_cost')
+            total_out=Sum('output_tokens')
         ).order_by('-total_cost')
+        context['cost_by_model'] = list(cost_by_model)
 
-        # 4. Per-Key Cost (Current Month)
-        current_month = timezone.now().strftime("%Y-%m")
-        context['key_costs'] = ApiKeyCostSummary.objects.filter(
-            year_month=current_month
+        # 4. Key Breakdown (Filtered)
+        key_costs = DailyCostSummary.objects.filter(date__range=[start_date, end_date]).values('api_key__name').annotate(
+            total_cost=Sum('total_cost'),
+            total_output_tokens=Sum('output_tokens')
         ).order_by('-total_cost')[:10]
+        
+        context['key_costs'] = []
+        for k in key_costs:
+            context['key_costs'].append({
+                'api_key_name': k['api_key__name'] or 'Unknown Key',
+                'total_cost': k['total_cost'],
+                'total_output_tokens': k['total_output_tokens']
+            })
 
         # 5. Governance & Infrastructure
         from django.contrib.auth.models import User
@@ -2359,32 +2395,10 @@ class OpenAIAnalyticsView(LoginRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        from django.db.models import Sum
-        from decimal import Decimal
-        from datetime import timedelta
-        from django.utils import timezone
-        from .models import (
-            OpenAIOrganization, OpenAIProject, OpenAIAPIKey, 
-            OpenAIUsageAnalytics, OpenAICostReport, UsageAlert
-        )
-
         try:
-            # 1. Dynamic Date Range Filtering
-            today = timezone.now().date()
-            default_start = today - timedelta(days=180)
-            
-            start_date_str = self.request.GET.get('start_date')
-            end_date_str = self.request.GET.get('end_date')
-            
-            try:
-                start_date = datetime.datetime.strptime(start_date_str, '%Y-%m-%d').date() if start_date_str else default_start
-                end_date = datetime.datetime.strptime(end_date_str, '%Y-%m-%d').date() if end_date_str else today
-            except ValueError:
-                start_date = default_start
-                end_date = today
-                
-            context['start_date'] = start_date.strftime('%Y-%m-%d')
-            context['end_date'] = end_date.strftime('%Y-%m-%d')
+            # 1. Dynamic Date Range Filtering (Unified Helper)
+            start_date, end_date, period = get_date_range(self.request)
+            context.update({'start_date': start_date.strftime('%Y-%m-%d'), 'end_date': end_date.strftime('%Y-%m-%d'), 'period': period})
             
             # 2. Org Summary
             org = OpenAIOrganization.objects.first()
