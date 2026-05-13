@@ -69,6 +69,8 @@ urlpatterns = [
     path('credentials/<int:pk>/delete/', views.delete_site_credential, name='delete_site_credential'),
     path('api-keys/<int:pk>/manage-projects/', views.manage_api_key_projects, name='manage_api_key_projects'),
     path('api-keys/link-to-project/', views.link_api_keys_to_project, name='link_api_keys_to_project'),
+    path('api/rotation-alerts/', views.rotation_alerts_api, name='rotation_alerts_api'),
+    path('api/api-keys/<int:pk>/rotation-history/', views.get_rotation_history, name='get_rotation_history'),
     
 
     # ── User Account Management (Admin only) ──────────────────────────

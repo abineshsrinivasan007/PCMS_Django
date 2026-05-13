@@ -316,6 +316,36 @@
             <div class="text-[11px] text-gray-400 font-mono">{% block page_path %}{% endblock %}</div>
         </div>
         <div class="flex items-center gap-3">
+            <!-- Rotation Alerts Notification Bell -->
+            <div class="relative" id="notification-bell-container">
+                <button type="button" id="notification-bell" class="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all relative">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                    </svg>
+                    <!-- Red Dot Indicator -->
+                    <span id="notification-dot" class="hidden absolute top-2 right-2.5 w-2 h-2 bg-red-500 border-2 border-white rounded-full"></span>
+                </button>
+
+                <!-- Dropdown Menu (Premium UI) -->
+                <div id="notification-dropdown" class="hidden absolute right-0 mt-2 w-80 bg-white border border-gray-100 rounded-2xl shadow-2xl z-[100] overflow-hidden transform origin-top-right transition-all duration-200 scale-95 opacity-0">
+                    <div class="px-4 py-3 border-b border-gray-50 bg-gray-50/50 flex justify-between items-center">
+                        <span class="text-[11px] font-black uppercase tracking-widest text-gray-400">Security Alerts</span>
+                        <span id="notification-count" class="text-[10px] font-bold bg-indigo-600 text-white px-2 py-0.5 rounded-full">0</span>
+                    </div>
+                    <div id="notification-list" class="max-h-96 overflow-y-auto custom-scrollbar">
+                        <!-- Alerts will be injected here -->
+                        <div class="p-8 text-center">
+                            <div class="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-3">
+                                <svg class="w-6 h-6 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg>
+                            </div>
+                            <p class="text-xs text-gray-500 font-medium">All systems healthy</p>
+                        </div>
+                    </div>
+                    <a href="{% url 'api_keys' %}" class="block py-3 text-center text-[10px] font-black uppercase tracking-widest text-indigo-600 hover:bg-indigo-50 border-t border-gray-50 transition-colors">
+                        Manage API Keys
+                    </a>
+                </div>
+            </div>
 
             <form action="{% url 'logout' %}" method="post">
                 {% csrf_token %}
@@ -384,17 +414,89 @@
         document.addEventListener('DOMContentLoaded', () => {
             const toasts = document.querySelectorAll('.toast-message');
             toasts.forEach((toast, index) => {
-                // Slide in with a slight stagger
                 setTimeout(() => {
                     toast.classList.remove('translate-x-full', 'opacity-0');
                 }, 100 + (index * 100));
 
-                // Auto dismiss after 5 seconds
                 setTimeout(() => {
                     toast.classList.add('translate-x-full', 'opacity-0');
-                    setTimeout(() => toast.remove(), 300); // Wait for transition
+                    setTimeout(() => toast.remove(), 300);
                 }, 5000 + (index * 100));
             });
+
+            // ── Rotation Alerts Notification Logic ──
+            const bellBtn = document.getElementById('notification-bell');
+            const dropdown = document.getElementById('notification-dropdown');
+            const dot = document.getElementById('notification-dot');
+            const countBadge = document.getElementById('notification-count');
+            const listContainer = document.getElementById('notification-list');
+
+            async function fetchAlerts() {
+                try {
+                    const response = await fetch('/api/rotation-alerts/');
+                    const data = await response.json();
+                    const alerts = data.alerts;
+
+                    if (alerts.length > 0) {
+                        dot.classList.remove('hidden');
+                        countBadge.textContent = alerts.length;
+                        
+                        let html = '';
+                        alerts.forEach(alert => {
+                            const isOverdue = alert.status === 'overdue';
+                            html += `
+                                <div class="px-4 py-3 hover:bg-gray-50 transition-colors border-b border-gray-50 last:border-0">
+                                    <div class="flex justify-between items-start mb-1">
+                                        <span class="text-[10px] font-black uppercase tracking-wider ${isOverdue ? 'text-red-600' : 'text-amber-600'}">
+                                            ${isOverdue ? 'Overdue' : 'Rotate Soon'}
+                                        </span>
+                                        <span class="text-[8px] font-mono text-gray-400">${alert.service}</span>
+                                    </div>
+                                    <div class="text-[11px] font-bold text-gray-900 mb-0.5">${alert.name}</div>
+                                    <div class="text-[9px] text-gray-500">${alert.display_text}</div>
+                                </div>
+                            `;
+                        });
+                        listContainer.innerHTML = html;
+                    } else {
+                        dot.classList.add('hidden');
+                        countBadge.textContent = '0';
+                    }
+                } catch (err) {
+                    console.error("Failed to fetch alerts:", err);
+                }
+            }
+
+            if (bellBtn) {
+                // Toggle Dropdown
+                bellBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const isHidden = dropdown.classList.contains('hidden');
+                    if (isHidden) {
+                        dropdown.classList.remove('hidden');
+                        // Small timeout to allow transition
+                        setTimeout(() => {
+                            dropdown.classList.remove('scale-95', 'opacity-0');
+                        }, 10);
+                    } else {
+                        dropdown.classList.add('scale-95', 'opacity-0');
+                        setTimeout(() => dropdown.classList.add('hidden'), 200);
+                    }
+                });
+
+                // Close dropdown when clicking outside
+                document.addEventListener('click', (e) => {
+                    if (!dropdown.contains(e.target) && !bellBtn.contains(e.target)) {
+                        dropdown.classList.add('scale-95', 'opacity-0');
+                        setTimeout(() => dropdown.classList.add('hidden'), 200);
+                    }
+                });
+
+                // Initial Fetch
+                fetchAlerts();
+                // Refresh every 5 minutes
+                setInterval(fetchAlerts, 300000);
+            }
         });
     </script>
 </body>

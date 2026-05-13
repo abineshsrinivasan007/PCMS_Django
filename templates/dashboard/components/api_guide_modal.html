@@ -15,7 +15,8 @@
                                 d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path>
                         </svg>
                     </div>
-                    <h3 class="text-sm font-black text-gray-900 uppercase tracking-tight">Developer Integration Guide</h3>
+                    <h3 class="text-sm font-black text-gray-900 uppercase tracking-tight">Developer Integration Guide
+                    </h3>
                 </div>
                 <button onclick="toggleApiGuideModal()" type="button"
                     class="text-gray-400 hover:text-gray-900 transition-colors">
@@ -32,12 +33,19 @@
                     <div class="col-span-5 p-6 border-r border-gray-100 space-y-6">
                         <!-- Project Token -->
                         <div>
-                            <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Project Secret Token</label>
+                            <label
+                                class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Project
+                                Secret Token</label>
                             <div class="flex items-center gap-2">
-                                <code class="flex-1 px-3 py-2 bg-gray-50 text-indigo-600 rounded-lg text-[11px] font-mono border border-gray-200 break-all select-all">{{ project.api_token }}</code>
+                                <code
+                                    class="flex-1 px-3 py-2 bg-gray-50 text-indigo-600 rounded-lg text-[11px] font-mono border border-gray-200 break-all select-all">{{ project.api_token }}</code>
                                 <button onclick="copyToClipboard('{{ project.api_token }}')"
                                     class="p-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg transition-all">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3">
+                                        </path>
+                                    </svg>
                                 </button>
                             </div>
                         </div>
@@ -45,17 +53,21 @@
                         <!-- API Details -->
                         <div class="space-y-4">
                             <div class="p-3 bg-gray-50 rounded-xl border border-gray-100">
-                                <div class="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">API Endpoint</div>
-                                <div class="text-[11px] font-mono font-bold text-gray-700 truncate">{{ request.scheme }}://{{ request.get_host }}/api/v1/config/</div>
+                                <div class="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">API
+                                    Endpoint</div>
+                                <div class="text-[11px] font-mono font-bold text-gray-700 truncate">{{ request.scheme
+                                    }}://{{ request.get_host }}/api/v1/config/</div>
                             </div>
-                            
+
                             <div class="flex gap-4">
                                 <div class="flex-1 p-3 bg-gray-50 rounded-xl border border-gray-100">
-                                    <div class="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">Method</div>
+                                    <div class="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">
+                                        Method</div>
                                     <div class="text-[11px] font-mono font-bold text-indigo-600">GET</div>
                                 </div>
                                 <div class="flex-1 p-3 bg-gray-50 rounded-xl border border-gray-100">
-                                    <div class="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">Auth Type</div>
+                                    <div class="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1">Auth
+                                        Type</div>
                                     <div class="text-[11px] font-mono font-bold text-gray-700">Token</div>
                                 </div>
                             </div>
@@ -65,7 +77,8 @@
                         <div class="p-4 bg-indigo-50/50 border border-indigo-100 rounded-xl flex gap-3">
                             <div class="text-[10px] text-indigo-700 leading-relaxed font-medium">
                                 <strong class="block mb-1">Version Control</strong>
-                                Use <code>?version=label</code> to fetch specific environments like <b>Production</b> or <b>Beta</b>.
+                                Use <code>?version=label</code> to fetch specific environments like <b>Production</b> or
+                                <b>Beta</b>.
                             </div>
                         </div>
                     </div>
@@ -73,14 +86,17 @@
                     <!-- RIGHT COLUMN: Code -->
                     <div class="col-span-7 bg-gray-950 p-0 relative group">
                         <div class="absolute top-4 right-4 z-10 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <span class="px-2 py-1 bg-gray-800 text-[9px] font-bold text-gray-400 rounded uppercase tracking-widest border border-gray-700">Python (Requests)</span>
+                            <span
+                                class="px-2 py-1 bg-gray-800 text-[9px] font-bold text-gray-400 rounded uppercase tracking-widest border border-gray-700">Python
+                                (Requests)</span>
                         </div>
-                        <pre class="w-full h-full p-6 text-indigo-300 rounded-none text-[10.5px] font-mono overflow-auto custom-scrollbar leading-relaxed">
+                        <pre
+                            class="w-full h-full p-6 text-indigo-300 rounded-none text-[10.5px] font-mono overflow-auto custom-scrollbar leading-relaxed">
 import os, requests
 
 # --- 1. CONFIGHUB ACCESS ---
 URL = "{{ request.scheme }}://{{ request.get_host }}/api/v1/config/"
-TOKEN = "{{ project.api_token }}"
+TOKEN = "Paste the Project Token"  #example: proj_Dv85shQP0e5yKHlEH6hW-BBBJsDpbsf
 
 try:
     # Fetch configurations

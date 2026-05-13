@@ -126,6 +126,60 @@ class ApiKey(models.Model):
     # Enhanced project mapping - many-to-many relationship
     projects = models.ManyToManyField('Project', related_name='api_keys', blank=True)
     
+    # Security & Compliance
+    rotation_duration_days = models.IntegerField(null=True, blank=True, help_text="Number of days before this key should be rotated")
+    last_rotated_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    alert_email = models.EmailField(blank=True, null=True, help_text="Email to notify for rotation alerts")
+    last_rotation_alert_sent_at = models.DateTimeField(null=True, blank=True)
+    
+    @property
+    def next_rotation_date(self):
+        if not self.rotation_duration_days:
+            return None
+        from datetime import timedelta
+        base_date = self.last_rotated_at or self.created_at
+        return base_date + timedelta(days=self.rotation_duration_days)
+
+    @property
+    def rotation_days_remaining(self):
+        next_date = self.next_rotation_date
+        if not next_date:
+            return None
+        from django.utils import timezone
+        diff = next_date - timezone.now()
+        return diff.days
+
+    @property
+    def rotation_compliance_status(self):
+        """
+        Returns: 
+        - 'healthy' ( > 15 days)
+        - 'warning' ( <= 15 days)
+        - 'overdue' ( <= 0 days)
+        - 'none' (No duration set)
+        """
+        remaining = self.rotation_days_remaining
+        if remaining is None:
+            return 'none'
+        if remaining <= 0:
+            return 'overdue'
+        if remaining <= 15:
+            return 'warning'
+        return 'healthy'
+    
+    @property
+    def rotation_display_text(self):
+        status = self.rotation_compliance_status
+        if status == 'healthy':
+            days = self.rotation_days_remaining
+            return f"{days} DAYS LEFT" if days > 0 else "ROTATE TODAY"
+        elif status == 'warning':
+            return f"{self.rotation_days_remaining} DAYS LEFT"
+        elif status == 'overdue':
+            days = abs(self.rotation_days_remaining)
+            return f"OVERDUE {days}D"
+        return "N/A"
+    
     # Metadata
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -657,6 +711,7 @@ class UsageAlert(models.Model):
         ('usage_spike', 'Usage Spike'),
         ('opus_heavy_usage', 'Heavy Opus Usage'),
         ('key_abuse', 'API Key Abuse'),
+        ('key_rotation_due', 'Key Rotation Due'),
     ]
     alert_type = models.CharField(max_length=50, choices=ALERT_TYPE_CHOICES)
     severity = models.CharField(max_length=20, choices=SEVERITY_CHOICES, default='warning')
@@ -733,3 +788,21 @@ class OpenAICostReport(models.Model):
     class Meta:
         unique_together = ('date', 'project', 'line_item')
         ordering = ['-date']
+
+class ApiKeyRotationHistory(models.Model):
+    """
+    Audit log for tracking every time an API key is rotated.
+    """
+    api_key = models.ForeignKey('ApiKey', related_name='rotation_history', on_delete=models.CASCADE)
+    rotated_at = models.DateTimeField(auto_now_add=True)
+    rotated_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    old_masked_value = models.CharField(max_length=255)
+    new_masked_value = models.CharField(max_length=255)
+    rotation_duration_days = models.IntegerField(null=True, blank=True)
+    
+    class Meta:
+        verbose_name_plural = "API Key Rotation Histories"
+        ordering = ['-rotated_at']
+
+    def __str__(self):
+        return f"{self.api_key.key_name} rotated on {self.rotated_at.strftime('%Y-%m-%d')}"

@@ -93,7 +93,8 @@
         <!-- API Keys Card -->
         <div class="bg-white border border-gray-100 rounded-xl p-4 shadow-sm">
             <div class="flex items-start gap-4">
-                <div class="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600 flex-shrink-0">
+                <div
+                    class="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center text-amber-600 flex-shrink-0">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z">
@@ -101,13 +102,16 @@
                     </svg>
                 </div>
                 <div class="flex-1">
-                    <div class="text-[9px] text-gray-400 font-bold uppercase tracking-widest leading-none mb-1.5">API Keys</div>
+                    <div class="text-[9px] text-gray-400 font-bold uppercase tracking-widest leading-none mb-1.5">API
+                        Keys</div>
                     <div class="text-2xl font-black text-gray-900 leading-none">{{ version_api_keys.count|add:linked_external_api_keys_count }}</div>
                     <div class="mt-3 flex gap-2">
-                        <span class="rounded-2xl bg-slate-50 text-slate-700 text-[9px] uppercase tracking-widest px-3 py-1">
+                        <span
+                            class="rounded-2xl bg-slate-50 text-slate-700 text-[9px] uppercase tracking-widest px-3 py-1">
                             Version {{ version_api_keys.count }}
                         </span>
-                        <span class="rounded-2xl bg-emerald-50 text-emerald-700 text-[9px] uppercase tracking-widest px-3 py-1">
+                        <span
+                            class="rounded-2xl bg-emerald-50 text-emerald-700 text-[9px] uppercase tracking-widest px-3 py-1">
                             Linked {{ linked_external_api_keys_count }}
                         </span>
                     </div>
@@ -140,7 +144,7 @@
     <div class="bg-white border border-gray-100 rounded-xl p-4 shadow-sm mb-8 flex flex-col">
         <div class="text-[9px] text-gray-400 font-bold uppercase tracking-widest mb-1.5">Release Notes</div>
         <div class="text-xs text-gray-600 font-medium leading-relaxed">
-            {{ version.release_notes|default:"Initial version release with core features." }}
+            {{ version.release_notes|default:"Initial version release." }}
         </div>
     </div>
 
@@ -191,7 +195,8 @@
                         <h3 class="text-sm font-black text-gray-900">Version API Keys</h3>
                         <p class="text-[11px] text-gray-500">Keys assigned directly to this version.</p>
                     </div>
-                    <span class="inline-flex items-center rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold uppercase tracking-widest px-3 py-1">
+                    <span
+                        class="inline-flex items-center rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold uppercase tracking-widest px-3 py-1">
                         {{ version_api_keys.count }} total
                     </span>
                 </div>
@@ -199,11 +204,16 @@
                 <table class="w-full text-left text-sm">
                     <thead class="bg-gray-50">
                         <tr>
-                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">Provider</th>
-                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">Key Name</th>
-                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">Env</th>
-                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">Status</th>
-                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">Created</th>
+                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">
+                                Provider</th>
+                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">Key
+                                Name</th>
+                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">Env
+                            </th>
+                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">Status
+                            </th>
+                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">Created
+                            </th>
                             <th class="px-5 py-3"></th>
                         </tr>
                     </thead>
@@ -215,10 +225,13 @@
                             </td>
                             <td class="px-5 py-4">
                                 <div class="text-xs font-medium text-gray-600">{{ k.key_name|default:k.service }}</div>
-                                <div class="text-[9px] font-mono text-gray-400 mt-0.5">({{ k.masked_value|default:"No value" }})</div>
+                                <div class="text-[9px] font-mono text-gray-400 mt-0.5">({{ k.masked_value|default:"No
+                                    value" }})</div>
                             </td>
-                            <td class="px-5 py-4">{% include 'dashboard/components/badge.html' with status=k.environment size='sm' %}</td>
-                            <td class="px-5 py-4">{% include 'dashboard/components/badge.html' with status=k.status size='sm' %}</td>
+                            <td class="px-5 py-4">{% include 'dashboard/components/badge.html' with status=k.environment
+                                size='sm' %}</td>
+                            <td class="px-5 py-4">{% include 'dashboard/components/badge.html' with status=k.status
+                                size='sm' %}</td>
                             <td class="px-5 py-4 text-xs text-gray-500">{{ k.created_at|date:"Y-m-d" }}</td>
                             <td class="px-5 py-4 text-right">
                                 <button onclick="deleteApiKey({{ k.id }}, '{{ k.service|escapejs }}')"
@@ -229,7 +242,8 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6" class="px-5 py-16 text-center text-xs text-gray-400 uppercase tracking-widest">
+                            <td colspan="6"
+                                class="px-5 py-16 text-center text-xs text-gray-400 uppercase tracking-widest">
                                 No version keys have been added yet.
                             </td>
                         </tr>
@@ -238,13 +252,15 @@
                 </table>
             </div>
 
-            <div id="linkedExternalKeysPanel" class="hidden bg-white border border-gray-101 rounded-2xl shadow-sm overflow-hidden">
+            <div id="linkedExternalKeysPanel"
+                class="hidden bg-white border border-gray-101 rounded-2xl shadow-sm overflow-hidden">
                 <div class="px-6 py-5 border-b border-gray-100 flex items-center justify-between">
                     <div>
                         <h3 class="text-sm font-black text-gray-900">Linked External API Keys</h3>
                         <p class="text-[11px] text-gray-500">Project-level keys linked without a version.</p>
                     </div>
-                    <span class="inline-flex items-center rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase tracking-widest px-3 py-1">
+                    <span
+                        class="inline-flex items-center rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold uppercase tracking-widest px-3 py-1">
                         {{ linked_external_api_keys_count }} linked
                     </span>
                 </div>
@@ -252,11 +268,16 @@
                 <table class="w-full text-left text-sm">
                     <thead class="bg-gray-50">
                         <tr>
-                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">Provider</th>
-                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">Key Name</th>
-                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">Environment</th>
-                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">Status</th>
-                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">Added</th>
+                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">
+                                Provider</th>
+                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">Key
+                                Name</th>
+                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">
+                                Environment</th>
+                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">Status
+                            </th>
+                            <th class="px-5 py-3 text-[10px] font-black text-gray-400 uppercase tracking-widest">Added
+                            </th>
                             <th class="px-5 py-3"></th>
                         </tr>
                     </thead>
@@ -268,10 +289,13 @@
                             </td>
                             <td class="px-5 py-4">
                                 <div class="text-xs font-medium text-gray-600">{{ k.key_name|default:k.service }}</div>
-                                <div class="text-[9px] font-mono text-gray-400 mt-0.5">({{ k.masked_value|default:"No value" }})</div>
+                                <div class="text-[9px] font-mono text-gray-400 mt-0.5">({{ k.masked_value|default:"No
+                                    value" }})</div>
                             </td>
-                            <td class="px-5 py-4">{% include 'dashboard/components/badge.html' with status=k.environment size='sm' %}</td>
-                            <td class="px-5 py-4">{% include 'dashboard/components/badge.html' with status=k.status size='sm' %}</td>
+                            <td class="px-5 py-4">{% include 'dashboard/components/badge.html' with status=k.environment
+                                size='sm' %}</td>
+                            <td class="px-5 py-4">{% include 'dashboard/components/badge.html' with status=k.status
+                                size='sm' %}</td>
                             <td class="px-5 py-4 text-xs text-gray-500">{{ k.created_at|date:"Y-m-d" }}</td>
                             <td class="px-5 py-4 text-right">
                                 <button onclick="unlinkApiKey({{ k.id }}, '{{ k.service|escapejs }}')"
@@ -282,7 +306,8 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6" class="px-5 py-16 text-center text-xs text-gray-400 uppercase tracking-widest">
+                            <td colspan="6"
+                                class="px-5 py-16 text-center text-xs text-gray-400 uppercase tracking-widest">
                                 No external API keys are linked to this project.
                             </td>
                         </tr>
@@ -298,7 +323,8 @@
         <div class="flex items-center justify-between mb-5">
             <div class="flex items-center gap-3">
                 <h2 class="text-base font-black text-gray-900">Configurations</h2>
-                <span class="text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-100 px-2 py-0.5 rounded-full">{{ version.configs.count }} total</span>
+                <span
+                    class="text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-100 px-2 py-0.5 rounded-full">{{ version.configs.count }} total</span>
             </div>
             <button onclick="toggleAddConfigModal()"
                 class="bg-gray-900 text-white px-4 py-2 rounded-lg text-xs font-bold shadow hover:bg-black transition-all">
@@ -327,15 +353,34 @@
             <a href="#cfg-group-{{ group.grouper|slugify }}"
                 class="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-gray-200 rounded-full text-[9px] font-black uppercase tracking-widest text-gray-500 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 transition-all shadow-sm">
                 {% if group.grouper == 'DATABASE' %}
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path></svg>
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4">
+                    </path>
+                </svg>
                 {% elif group.grouper == 'CACHE' or group.grouper == 'REDIS' %}
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                </svg>
                 {% elif group.grouper == 'AWS' or group.grouper == 'STORAGE' or group.grouper == 'S3' %}
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path></svg>
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z">
+                    </path>
+                </svg>
                 {% elif group.grouper == 'EMAIL' or group.grouper == 'SMTP' %}
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z">
+                    </path>
+                </svg>
                 {% else %}
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10">
+                    </path>
+                </svg>
                 {% endif %}
                 {{ group.grouper }}
                 <span class="bg-gray-100 text-gray-500 rounded-full px-1.5 py-0.5 text-[8px]">{{ group.list|length }}</span>
@@ -343,7 +388,13 @@
             {% else %}
             <a href="#cfg-group-general"
                 class="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-gray-200 rounded-full text-[9px] font-black uppercase tracking-widest text-gray-500 hover:bg-gray-800 hover:text-white hover:border-gray-800 transition-all shadow-sm">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z">
+                    </path>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                </svg>
                 General
                 <span class="bg-gray-100 text-gray-500 rounded-full px-1.5 py-0.5 text-[8px]">{{ group.list|length }}</span>
             </a>
@@ -359,11 +410,10 @@
 
             {% if group.grouper %}
             <!-- === NAMED GROUP CARD (e.g. DATABASE) === -->
-            <div id="cfg-group-{{ group.grouper|slugify }}" 
-                 class="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden transition-all"
-                 ondragover="handleDragOver(event)"
-                 ondragleave="handleDragLeave(event)"
-                 ondrop="handleDrop(event, '{{ group.grouper|escapejs }}')">
+            <div id="cfg-group-{{ group.grouper|slugify }}"
+                class="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden transition-all"
+                ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)"
+                ondrop="handleDrop(event, '{{ group.grouper|escapejs }}')">
                 <!-- Group Card Header -->
                 <div class="px-6 py-4 border-b border-gray-50 flex items-center justify-between">
                     <div class="flex items-center gap-3">
@@ -374,20 +424,41 @@
                             {% elif group.grouper == 'EMAIL' or group.grouper == 'SMTP' %}bg-violet-50 border-violet-100 text-violet-600
                             {% else %}bg-indigo-50 border-indigo-100 text-indigo-600{% endif %}">
                             {% if group.grouper == 'DATABASE' %}
-                            <svg class="w-4.5 h-4.5 w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path></svg>
+                            <svg class="w-4.5 h-4.5 w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4">
+                                </path>
+                            </svg>
                             {% elif group.grouper == 'CACHE' or group.grouper == 'REDIS' %}
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                            </svg>
                             {% elif group.grouper == 'AWS' or group.grouper == 'STORAGE' or group.grouper == 'S3' %}
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path></svg>
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z">
+                                </path>
+                            </svg>
                             {% elif group.grouper == 'EMAIL' or group.grouper == 'SMTP' %}
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z">
+                                </path>
+                            </svg>
                             {% else %}
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10">
+                                </path>
+                            </svg>
                             {% endif %}
                         </div>
                         <div>
-                            <h3 class="text-sm font-black text-gray-900 uppercase tracking-widest">{{ group.grouper }}</h3>
-                            <p class="text-[9px] text-gray-400 font-bold uppercase tracking-tighter mt-0.5">Configuration Group</p>
+                            <h3 class="text-sm font-black text-gray-900 uppercase tracking-widest">{{ group.grouper }}
+                            </h3>
+                            <p class="text-[9px] text-gray-400 font-bold uppercase tracking-tighter mt-0.5">
+                                Configuration Group</p>
                         </div>
                     </div>
                     <span class="text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full border
@@ -403,34 +474,45 @@
                     <thead class="bg-gray-50/70 border-b border-gray-100">
                         <tr>
                             <th class="pl-6 pr-2 py-2.5 w-4 bg-gray-50/70">
-                                <input type="checkbox" onchange="toggleSelectAll(this)" class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                                <input type="checkbox" onchange="toggleSelectAll(this)"
+                                    class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
                             </th>
-                            <th class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">Key</th>
-                            <th class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">Value</th>
-                            <th class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">Type</th>
-                            <th class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">Description</th>
+                            <th
+                                class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">
+                                Key</th>
+                            <th
+                                class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">
+                                Value</th>
+                            <th
+                                class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">
+                                Type</th>
+                            <th
+                                class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">
+                                Description</th>
                             <th class="px-6 py-2.5"></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-50">
                         {% for c in group.list %}
-                        <tr class="hover:bg-gray-50/50 transition-colors group relative cursor-move" 
-                            draggable="true" 
-                            ondragstart="handleDragStart(event, {{ c.id }})"
-                            id="cfg-row-{{ c.id }}">
+                        <tr class="hover:bg-gray-50/50 transition-colors group relative cursor-move" draggable="true"
+                            ondragstart="handleDragStart(event, {{ c.id }})" id="cfg-row-{{ c.id }}">
                             <td class="pl-6 pr-0 py-4 w-4">
                                 <div class="text-gray-300 hover:text-gray-500 transition-colors">
                                     <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                                        <path d="M7 2a2 2 0 10.001 4.001A2 2 0 007 2zm0 6a2 2 0 10.001 4.001A2 2 0 007 8zm0 6a2 2 0 10.001 4.001A2 2 0 007 14zm6-12a2 2 0 10.001 4.001A2 2 0 0013 2zm0 6a2 2 0 10.001 4.001A2 2 0 0013 8zm0 6a2 2 0 10.001 4.001A2 2 0 0013 14z"></path>
+                                        <path
+                                            d="M7 2a2 2 0 10.001 4.001A2 2 0 007 2zm0 6a2 2 0 10.001 4.001A2 2 0 007 8zm0 6a2 2 0 10.001 4.001A2 2 0 007 14zm6-12a2 2 0 10.001 4.001A2 2 0 0013 2zm0 6a2 2 0 10.001 4.001A2 2 0 0013 8zm0 6a2 2 0 10.001 4.001A2 2 0 0013 14z">
+                                        </path>
                                     </svg>
                                 </div>
                             </td>
                             <td class="px-2 py-4 w-4">
-                                <input type="checkbox" name="selected_configs" value="{{ c.id }}" onchange="updateSelection()"
+                                <input type="checkbox" name="selected_configs" value="{{ c.id }}"
+                                    onchange="updateSelection()"
                                     class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
                             </td>
                             <td class="px-6 py-4">
-                                <code class="text-xs font-black text-gray-950 uppercase tracking-wide">{{ c.key }}</code>
+                                <code
+                                    class="text-xs font-black text-gray-950 uppercase tracking-wide">{{ c.key }}</code>
                             </td>
                             <td class="px-6 py-4">
                                 <div class="flex items-center gap-2">
@@ -443,20 +525,26 @@
                                         data-revealed="false" data-masked-value="{{ c.masked_value }}"
                                         class="p-1.5 text-gray-400 hover:text-indigo-600 transition-colors rounded-lg hover:bg-indigo-50">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z">
+                                            </path>
                                         </svg>
                                     </button>
                                     {% endif %}
                                 </div>
                             </td>
-                            <td class="px-6 py-4">{% include 'dashboard/components/badge.html' with status=c.type %}</td>
+                            <td class="px-6 py-4">{% include 'dashboard/components/badge.html' with status=c.type %}
+                            </td>
                             <td class="px-6 py-4 text-xs font-bold text-gray-400 tracking-tight max-w-xs truncate">{{ c.description|default:"—" }}</td>
                             <td class="px-6 py-4 text-right">
                                 <div class="flex items-center justify-end gap-3">
-                                    <button onclick="toggleEditConfigModal({{ c.id }}, '{{ c.key }}', '{{ c.value|escapejs }}', '{{ c.type }}', '{{ c.description|escapejs }}', '{{ c.is_sensitive }}', '{{ c.group_name|default:'' }}')"
+                                    <button
+                                        onclick="toggleEditConfigModal({{ c.id }}, '{{ c.key }}', '{{ c.value|escapejs }}', '{{ c.type }}', '{{ c.description|escapejs }}', '{{ c.is_sensitive }}', '{{ c.group_name|default:'' }}')"
                                         class="text-[10px] font-black text-blue-600 hover:underline tracking-widest uppercase">Edit</button>
-                                    <button onclick="toggleDeleteModal('{% url 'delete_config' c.id %}', 'Delete Configuration', 'Delete {{ c.key }}? This change will take effect at runtime immediately.')"
+                                    <button
+                                        onclick="toggleDeleteModal('{% url 'delete_config' c.id %}', 'Delete Configuration', 'Delete {{ c.key }}? This change will take effect at runtime immediately.')"
                                         class="text-[10px] font-black text-red-500 hover:underline tracking-widest uppercase">Delete</button>
                                 </div>
                             </td>
@@ -468,26 +556,31 @@
 
             {% else %}
             <!-- === GENERAL / COMMON CONFIG CARD (no group_name) === -->
-            <div id="cfg-group-general" 
-                 class="bg-white border border-gray-200 border-dashed rounded-2xl shadow-sm overflow-hidden transition-all"
-                 ondragover="handleDragOver(event)"
-                 ondragleave="handleDragLeave(event)"
-                 ondrop="handleDrop(event, '')">
+            <div id="cfg-group-general"
+                class="bg-white border border-gray-200 border-dashed rounded-2xl shadow-sm overflow-hidden transition-all"
+                ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, '')">
                 <!-- General Config Header -->
                 <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
                     <div class="flex items-center gap-3">
-                        <div class="w-9 h-9 rounded-xl bg-gray-50 border border-gray-200 text-gray-400 flex items-center justify-center">
+                        <div
+                            class="w-9 h-9 rounded-xl bg-gray-50 border border-gray-200 text-gray-400 flex items-center justify-center">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z">
+                                </path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
                             </svg>
                         </div>
                         <div>
-                            <h3 class="text-sm font-black text-gray-700 uppercase tracking-widest">General Configuration</h3>
-                            <p class="text-[9px] text-gray-400 font-bold uppercase tracking-tighter mt-0.5">Common / ungrouped settings</p>
+                            <h3 class="text-sm font-black text-gray-700 uppercase tracking-widest">General Configuration
+                            </h3>
+                            <p class="text-[9px] text-gray-400 font-bold uppercase tracking-tighter mt-0.5">Common /
+                                ungrouped settings</p>
                         </div>
                     </div>
-                    <span class="text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full border bg-gray-50 text-gray-500 border-gray-200">
+                    <span
+                        class="text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full border bg-gray-50 text-gray-500 border-gray-200">
                         {{ group.list|length }} key{{ group.list|length|pluralize }}
                     </span>
                 </div>
@@ -497,34 +590,45 @@
                     <thead class="bg-gray-50/70 border-b border-gray-100">
                         <tr>
                             <th class="pl-6 pr-2 py-2.5 w-4 bg-gray-50/70">
-                                <input type="checkbox" onchange="toggleSelectAll(this)" class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                                <input type="checkbox" onchange="toggleSelectAll(this)"
+                                    class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
                             </th>
-                            <th class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">Key</th>
-                            <th class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">Value</th>
-                            <th class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">Type</th>
-                            <th class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">Description</th>
+                            <th
+                                class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">
+                                Key</th>
+                            <th
+                                class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">
+                                Value</th>
+                            <th
+                                class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">
+                                Type</th>
+                            <th
+                                class="text-left text-[9px] font-bold text-gray-400 uppercase tracking-widest px-6 py-2.5">
+                                Description</th>
                             <th class="px-6 py-2.5"></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-50">
                         {% for c in group.list %}
-                        <tr class="hover:bg-gray-50/50 transition-colors group relative cursor-move" 
-                            draggable="true" 
-                            ondragstart="handleDragStart(event, {{ c.id }})"
-                            id="cfg-row-{{ c.id }}">
+                        <tr class="hover:bg-gray-50/50 transition-colors group relative cursor-move" draggable="true"
+                            ondragstart="handleDragStart(event, {{ c.id }})" id="cfg-row-{{ c.id }}">
                             <td class="pl-6 pr-0 py-4 w-4">
                                 <div class="text-gray-300 hover:text-gray-500 transition-colors">
                                     <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                                        <path d="M7 2a2 2 0 10.001 4.001A2 2 0 007 2zm0 6a2 2 0 10.001 4.001A2 2 0 007 8zm0 6a2 2 0 10.001 4.001A2 2 0 007 14zm6-12a2 2 0 10.001 4.001A2 2 0 0013 2zm0 6a2 2 0 10.001 4.001A2 2 0 0013 8zm0 6a2 2 0 10.001 4.001A2 2 0 0013 14z"></path>
+                                        <path
+                                            d="M7 2a2 2 0 10.001 4.001A2 2 0 007 2zm0 6a2 2 0 10.001 4.001A2 2 0 007 8zm0 6a2 2 0 10.001 4.001A2 2 0 007 14zm6-12a2 2 0 10.001 4.001A2 2 0 0013 2zm0 6a2 2 0 10.001 4.001A2 2 0 0013 8zm0 6a2 2 0 10.001 4.001A2 2 0 0013 14z">
+                                        </path>
                                     </svg>
                                 </div>
                             </td>
                             <td class="px-2 py-4 w-4">
-                                <input type="checkbox" name="selected_configs" value="{{ c.id }}" onchange="updateSelection()"
+                                <input type="checkbox" name="selected_configs" value="{{ c.id }}"
+                                    onchange="updateSelection()"
                                     class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
                             </td>
                             <td class="px-6 py-4">
-                                <code class="text-xs font-black text-gray-950 uppercase tracking-wide">{{ c.key }}</code>
+                                <code
+                                    class="text-xs font-black text-gray-950 uppercase tracking-wide">{{ c.key }}</code>
                             </td>
                             <td class="px-6 py-4">
                                 <div class="flex items-center gap-2">
@@ -537,20 +641,26 @@
                                         data-revealed="false" data-masked-value="{{ c.masked_value }}"
                                         class="p-1.5 text-gray-400 hover:text-indigo-600 transition-colors rounded-lg hover:bg-indigo-50">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z">
+                                            </path>
                                         </svg>
                                     </button>
                                     {% endif %}
                                 </div>
                             </td>
-                            <td class="px-6 py-4">{% include 'dashboard/components/badge.html' with status=c.type %}</td>
+                            <td class="px-6 py-4">{% include 'dashboard/components/badge.html' with status=c.type %}
+                            </td>
                             <td class="px-6 py-4 text-xs font-bold text-gray-400 tracking-tight max-w-xs truncate">{{ c.description|default:"—" }}</td>
                             <td class="px-6 py-4 text-right">
                                 <div class="flex items-center justify-end gap-3">
-                                    <button onclick="toggleEditConfigModal({{ c.id }}, '{{ c.key }}', '{{ c.value|escapejs }}', '{{ c.type }}', '{{ c.description|escapejs }}', '{{ c.is_sensitive }}', '')"
+                                    <button
+                                        onclick="toggleEditConfigModal({{ c.id }}, '{{ c.key }}', '{{ c.value|escapejs }}', '{{ c.type }}', '{{ c.description|escapejs }}', '{{ c.is_sensitive }}', '')"
                                         class="text-[10px] font-black text-blue-600 hover:underline tracking-widest uppercase">Edit</button>
-                                    <button onclick="toggleDeleteModal('{% url 'delete_config' c.id %}', 'Delete Configuration', 'Delete {{ c.key }}? This change will take effect at runtime immediately.')"
+                                    <button
+                                        onclick="toggleDeleteModal('{% url 'delete_config' c.id %}', 'Delete Configuration', 'Delete {{ c.key }}? This change will take effect at runtime immediately.')"
                                         class="text-[10px] font-black text-red-500 hover:underline tracking-widest uppercase">Delete</button>
                                 </div>
                             </td>
@@ -563,11 +673,16 @@
 
             {% empty %}
             <!-- Empty state when no configs exist at all -->
-            <div class="bg-white border border-gray-100 rounded-2xl shadow-sm p-20 flex flex-col items-center justify-center text-center">
-                <div class="w-16 h-16 rounded-2xl bg-gray-50 flex items-center justify-center text-gray-200 mb-4 border border-gray-100">
+            <div
+                class="bg-white border border-gray-100 rounded-2xl shadow-sm p-20 flex flex-col items-center justify-center text-center">
+                <div
+                    class="w-16 h-16 rounded-2xl bg-gray-50 flex items-center justify-center text-gray-200 mb-4 border border-gray-100">
                     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z">
+                        </path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
                     </svg>
                 </div>
                 <h3 class="text-sm font-black text-gray-900 mb-1">No configurations defined</h3>
@@ -580,20 +695,28 @@
 </div>
 
 <!-- ── SELECTION ACTION BAR (Floating) ── -->
-<div id="selectionBar" class="fixed bottom-8 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-6 py-4 rounded-2xl shadow-2xl z-[90] flex items-center gap-8 border border-gray-800 transition-all transform translate-y-32 opacity-0">
+<div id="selectionBar"
+    class="fixed bottom-8 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-6 py-4 rounded-2xl shadow-2xl z-[90] flex items-center gap-8 border border-gray-800 transition-all transform translate-y-32 opacity-0">
     <div class="flex items-center gap-3">
-        <div class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-xs font-black" id="selectionCount">0</div>
+        <div class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-xs font-black"
+            id="selectionCount">0</div>
         <div class="text-[10px] font-black uppercase tracking-widest text-gray-400">Items Selected</div>
     </div>
-    
+
     <div class="h-6 w-[1px] bg-gray-800"></div>
-    
+
     <div class="flex items-center gap-3">
-        <button onclick="openGroupConfigsModal()" class="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold transition-all">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+        <button onclick="openGroupConfigsModal()"
+            class="flex items-center gap-2 px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold transition-all">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10">
+                </path>
+            </svg>
             Group Selected
         </button>
-        <button onclick="clearSelection()" class="text-[10px] font-black uppercase tracking-widest text-gray-500 hover:text-white transition-all">
+        <button onclick="clearSelection()"
+            class="text-[10px] font-black uppercase tracking-widest text-gray-500 hover:text-white transition-all">
             Clear Selection
         </button>
     </div>
@@ -843,7 +966,7 @@
         const selectedIds = Array.from(document.querySelectorAll('input[name="selected_configs"]:checked')).map(cb => cb.value);
         const container = document.getElementById('selectedConfigsContainer');
         container.innerHTML = '';
-        
+
         selectedIds.forEach(id => {
             const input = document.createElement('input');
             input.type = 'hidden';
@@ -859,7 +982,7 @@
     function handleDragStart(e, configId) {
         e.dataTransfer.setData('configId', configId);
         e.dataTransfer.effectAllowed = 'move';
-        
+
         // Add styling to the being-dragged row
         const row = document.getElementById('cfg-row-' + configId);
         row.style.opacity = '0.4';
@@ -869,7 +992,7 @@
     function handleDragOver(e) {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'move';
-        
+
         // Highlight the drop target
         const target = e.currentTarget;
         target.classList.add('ring-2', 'ring-indigo-600', 'ring-offset-2', 'bg-indigo-50/10');
@@ -884,10 +1007,10 @@
         e.preventDefault();
         const configId = e.dataTransfer.getData('configId');
         const target = e.currentTarget;
-        
+
         // Remove highlight
         target.classList.remove('ring-2', 'ring-indigo-600', 'ring-offset-2', 'bg-indigo-50/10');
-        
+
         // Reset row style
         const row = document.getElementById('cfg-row-' + configId);
         if (row) {

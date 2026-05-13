@@ -65,3 +65,14 @@ coverage.xml
 
 # Misc
 *.sqlite3-journal
+
+# Temporary/Test scripts
+test_*.py
+tmp_*.py
+check_*.py
+audit_*.py
+dedup_*.py
+create_*.py
+deep_*.py
+test.py
+brain/

@@ -257,6 +257,55 @@ def check_key_abuse():
                     }, sub.alert_email)
 
 
+# ─── Alert F: Key Rotation Due ──────────────────────────────────────────────────
+
+def check_rotation_alerts():
+    from dashboard.models import ApiKey
+    from django.utils import timezone
+    import datetime
+
+    # Find keys with rotation policies that are warning or overdue
+    keys = ApiKey.objects.filter(rotation_duration_days__isnull=False)
+    
+    for key in keys:
+        status = key.rotation_compliance_status
+        if status in ['warning', 'overdue']:
+            # Prevent spam: Only send if not sent in the last 3 days
+            now = timezone.now()
+            if key.last_rotation_alert_sent_at:
+                if now < key.last_rotation_alert_sent_at + datetime.timedelta(days=3):
+                    continue
+
+            # Determine recipient
+            recipient = key.alert_email
+            if not recipient:
+                # Fallback to a default if possible, or skip
+                continue
+
+            severity = 'critical' if status == 'overdue' else 'warning'
+            days_left = key.rotation_display_text # e.g. "5 days left" or "Overdue by 2 days"
+            
+            alert = _save_alert(
+                "key_rotation_due", severity,
+                f"Key Rotation Required — {key.key_name} ({key.service})",
+                f"API Key '{key.key_name}' for {key.service} is {status.upper()}. {days_left}.",
+                provider=key.service.lower()
+            )
+
+            _send_email_alert(alert, "key_rotation_due.html", {
+                "org": "Lumina Datamatics Ltd",
+                "key_name": key.key_name,
+                "service": key.service,
+                "status": status.upper(),
+                "days_left_text": days_left,
+                "next_rotation": key.next_rotation_date,
+            }, recipient)
+
+            # Update the key to record the alert
+            key.last_rotation_alert_sent_at = now
+            key.save(update_fields=['last_rotation_alert_sent_at'])
+
+
 # ─── Run All Checks ────────────────────────────────────────────────────────────
 
 def run_all_alert_checks():
@@ -266,4 +315,5 @@ def run_all_alert_checks():
     check_usage_spike()
     check_opus_usage()
     check_key_abuse()
+    check_rotation_alerts()
     print("[*] Alert checks complete.")

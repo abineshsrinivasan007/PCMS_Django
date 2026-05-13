@@ -293,6 +293,7 @@ class VersionDetailView(LoginRequiredMixin, DetailView):
         context['existing_groups'] = self.object.configs.exclude(group_name__isnull=True).values_list('group_name', flat=True).distinct().order_by('group_name')
         context['project'] = self.object.project
         context['clients'] = Client.objects.all()
+        context['all_api_keys'] = ApiKey.objects.all()
         config_templates = ConfigTemplate.objects.all()
         context['config_templates'] = config_templates
         
@@ -651,13 +652,10 @@ def add_api_key(request):
         version = get_object_or_404(Version, id=version_id)
         redirect_target = 'version_detail'
         redirect_pk = version.id
-    elif project_ids:
+    else:
         redirect_target = 'api_keys'
         redirect_pk = None
         version = None  # Allow creating API key without specific version
-    else:
-        messages.error(request, 'At least one project must be specified.')
-        return redirect('api_keys')
 
     provider = (request.POST.get('provider') or '').strip()
     key_name = (request.POST.get('key_name') or '').strip()
@@ -667,9 +665,24 @@ def add_api_key(request):
     notes = request.POST.get('notes', '')
     limit = request.POST.get('limit', 'Unlimited')
     client_id = request.POST.get('client_id')
+    alert_email = request.POST.get('alert_email')
+    
+    rotation_days = request.POST.get('rotation_duration_days')
+    if rotation_days and rotation_days.isdigit():
+        rotation_days = int(rotation_days)
+    else:
+        rotation_days = None
 
     if not provider or not key_name or not value:
         messages.error(request, 'Provider, key name, and key value are required.')
+        if redirect_target == 'version_detail':
+            return redirect(redirect_target, pk=redirect_pk)
+        return redirect(redirect_target)
+
+    # Check for duplicates before creation
+    existing_key = ApiKey.objects.filter(key_value=value).first()
+    if existing_key:
+        messages.warning(request, f'Security Alert: This API key already exists in the pool (named "{existing_key.key_name}"). Please link it from the Master Pool instead of re-adding.')
         if redirect_target == 'version_detail':
             return redirect(redirect_target, pk=redirect_pk)
         return redirect(redirect_target)
@@ -692,7 +705,9 @@ def add_api_key(request):
         environment=environment,
         notes=notes,
         client_name=client_name,
-        limit=limit
+        limit=limit,
+        rotation_duration_days=rotation_days,
+        alert_email=alert_email
     )
 
     # Add projects to the API key (many-to-many relationship)
@@ -954,6 +969,17 @@ def edit_api_key(request, pk):
         
     key.status = request.POST.get('status', key.status)
     key.environment = request.POST.get('environment', key.environment)
+    key.plan = request.POST.get('plan', key.plan)
+    key.limit = request.POST.get('limit', key.limit)
+    key.notes = request.POST.get('notes', key.notes)
+    key.alert_email = request.POST.get('alert_email', key.alert_email)
+    
+    rotation_days = request.POST.get('rotation_duration_days')
+    if rotation_days == '': # Never
+        key.rotation_duration_days = None
+    elif rotation_days and rotation_days.isdigit():
+        key.rotation_duration_days = int(rotation_days)
+
     key.save()
     
     messages.success(request, f"API Key '{key.key_name}' updated successfully.")
@@ -1099,14 +1125,20 @@ def delete_version(request, pk):
 
 
 @login_required
-@require_POST
 def delete_api_key(request, pk):
     key = get_object_or_404(ApiKey, pk=pk)
-    version_id = key.version.id
     name = key.key_name
+    version = key.version
     key.delete()
-    messages.warning(request, f"API Key '{name}' removed.")
-    return redirect('version_detail', pk=version_id)
+    messages.success(request, f"API Key '{name}' has been permanently removed from the Master Pool.")
+    
+    # Redirect back to where we came from, or a default
+    referer = request.META.get('HTTP_REFERER')
+    if referer:
+        return redirect(referer)
+    if version:
+        return redirect('version_detail', pk=version.id)
+    return redirect('api_keys')
 
 
 @login_required
@@ -1118,17 +1150,36 @@ def rotate_api_key(request, pk):
     """
     key = get_object_or_404(ApiKey, pk=pk)
     
-    # Get the new value pasted by the user
+    # Get the new value and rotation duration
     new_value = (request.POST.get('new_value') or '').strip()
+    rotation_days = request.POST.get('rotation_duration_days')
+    
+    if rotation_days and rotation_days.isdigit():
+        key.rotation_duration_days = int(rotation_days)
     
     if not new_value:
         messages.error(request, "New key value is required.")
         return redirect(request.META.get('HTTP_REFERER') or 'api_keys')
 
     # Update the key
+    from django.utils import timezone
+    from .models import ApiKeyRotationHistory
+    
+    old_masked = key.masked_value
+    
     key.key_value   = new_value
     key.masked_value = mask_secret(new_value)
+    key.last_rotated_at = timezone.now()
     key.save()
+
+    # Log to dedicated rotation history table
+    ApiKeyRotationHistory.objects.create(
+        api_key=key,
+        rotated_by=request.user,
+        old_masked_value=old_masked,
+        new_masked_value=key.masked_value,
+        rotation_duration_days=key.rotation_duration_days
+    )
 
     # Log to project activity feed
     project = key.version.project if key.version else None
@@ -2587,3 +2638,98 @@ def move_config_group(request, pk):
     except Exception as e:
         return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
 
+
+@login_required
+@require_POST
+def link_api_keys_to_project(request):
+    """
+    Links multiple existing API keys to a specific project from the Master Pool.
+    """
+    project_id = request.POST.get('project_id')
+    api_key_ids = request.POST.getlist('api_key_ids')
+    next_url = request.POST.get('next', 'api_keys')
+
+    if not project_id:
+        messages.error(request, "Project selection is required for linking.")
+        return redirect(next_url)
+
+    project = get_object_or_404(Project, pk=project_id)
+    api_keys = ApiKey.objects.filter(id__in=api_key_ids)
+    
+    for key in api_keys:
+        key.projects.add(project)
+
+    messages.success(request, f"Successfully linked {api_keys.count()} keys to {project.name}.")
+    return redirect(next_url)
+
+
+@login_required
+def manage_api_key_projects(request, pk):
+    """
+    View to manage project mappings for a specific API key.
+    """
+    api_key = get_object_or_404(ApiKey, pk=pk)
+    if request.method == 'POST':
+        project_ids = request.POST.getlist('project_ids')
+        projects = Project.objects.filter(id__in=project_ids)
+        api_key.projects.set(projects)
+        messages.success(request, f"Updated project mappings for {api_key.key_name}.")
+        return redirect(request.POST.get('next', 'api_keys'))
+    
+    context = {
+        'api_key': api_key,
+        'all_projects': Project.objects.all(),
+        'linked_projects': api_key.projects.all()
+    }
+    return render(request, 'dashboard/manage_key_projects.html', context)
+
+@login_required
+def rotation_alerts_api(request):
+    """
+    API endpoint to fetch API keys that are in warning or overdue status for rotation.
+    Used by the dashboard notification bell.
+    """
+    from .models import ApiKey
+    alerts = []
+    # Only fetch keys that have a rotation policy
+    keys = ApiKey.objects.filter(rotation_duration_days__isnull=False)
+    
+    for k in keys:
+        status = k.rotation_compliance_status
+        if status in ['warning', 'overdue']:
+            alerts.append({
+                'id': k.id,
+                'name': k.key_name,
+                'service': k.service,
+                'status': status,
+                'display_text': k.rotation_display_text,
+            })
+            
+    return JsonResponse({'alerts': alerts})
+
+@login_required
+def get_rotation_history(request, pk):
+    """
+    Fetch the rotation history for a specific API key.
+    Returns JSON for the UI history modal.
+    """
+    from .models import ApiKey, ApiKeyRotationHistory
+    key = get_object_or_404(ApiKey, pk=pk)
+    
+    history_items = ApiKeyRotationHistory.objects.filter(api_key=key).order_by('-rotated_at')
+    
+    data = []
+    for item in history_items:
+        data.append({
+            'rotated_at': item.rotated_at.strftime('%Y-%m-%d %H:%M'),
+            'rotated_by': item.rotated_by.get_full_name() or item.rotated_by.username if item.rotated_by else 'System',
+            'old_masked': item.old_masked_value,
+            'new_masked': item.new_masked_value,
+            'duration': f"{item.rotation_duration_days} Days" if item.rotation_duration_days else "None"
+        })
+        
+    return JsonResponse({
+        'key_name': key.key_name,
+        'service': key.service,
+        'history': data
+    })

@@ -104,43 +104,66 @@
                     <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Key Name</th>
                     <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Value</th>
                     <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Project Usage</th>
-                    <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Environment</th>
-                    <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Status</th>
+                    <th class="px-6 py-4 text-center text-[10px] font-black text-gray-400 uppercase tracking-widest">Compliance</th>
                     <th class="px-6 py-4 text-right"></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-50">
                 {% for k in api_keys %}
-                <tr class="group hover:bg-gray-50/30 transition-all">
+                <tr class="group hover:bg-gray-50/30 transition-all relative">
                     <td class="px-6 py-5">
                         <div class="flex items-center gap-3">
-                            {% if k.service|lower == "openai" %}
-                                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-green-400 to-emerald-600 flex items-center justify-center text-white font-bold text-[10px]">
-                                    🤖
-                                </div>
-                            {% elif k.service|lower == "mistral" %}
-                                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-400 to-pink-600 flex items-center justify-center text-white font-bold text-[10px]">
-                                    ✨
-                                </div>
-                            {% elif k.service|lower == "stripe" %}
-                                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-400 to-indigo-600 flex items-center justify-center text-white font-bold text-[10px]">
-                                    💳
-                                </div>
-                            {% elif k.service|lower == "aws" %}
-                                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-400 to-amber-600 flex items-center justify-center text-white font-bold text-[10px]">
-                                    ☁️
-                                </div>
-                            {% elif k.service|lower == "google" %}
-                                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-red-400 to-pink-600 flex items-center justify-center text-white font-bold text-[10px]">
-                                    🔍
-                                </div>
-                            {% else %}
-                                <div class="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-500 font-bold text-[10px] uppercase">
-                                    {{ k.service|slice:":2" }}
-                                </div>
-                            {% endif %}
+                            <div class="relative">
+                                {% if k.service|lower == "openai" %}
+                                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-green-400 to-emerald-600 flex items-center justify-center text-white font-bold text-[10px]">
+                                        🤖
+                                    </div>
+                                {% elif k.service|lower == "mistral" %}
+                                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-400 to-pink-600 flex items-center justify-center text-white font-bold text-[10px]">
+                                        ✨
+                                    </div>
+                                {% elif k.service|lower == "stripe" %}
+                                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-400 to-indigo-600 flex items-center justify-center text-white font-bold text-[10px]">
+                                        💳
+                                    </div>
+                                {% elif k.service|lower == "aws" %}
+                                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-400 to-amber-600 flex items-center justify-center text-white font-bold text-[10px]">
+                                        ☁️
+                                    </div>
+                                {% elif k.service|lower == "google" %}
+                                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-red-400 to-pink-600 flex items-center justify-center text-white font-bold text-[10px]">
+                                        🔍
+                                    </div>
+                                {% else %}
+                                    <div class="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-500 font-bold text-[10px] uppercase">
+                                        {{ k.service|slice:":2" }}
+                                    </div>
+                                {% endif %}
+                            </div>
                             <div class="flex-1">
-                                <div class="text-sm font-bold text-gray-900">{{ k.service }}</div>
+                                <div class="flex items-center gap-2">
+                                    <div class="text-sm font-bold text-gray-900">{{ k.service }}</div>
+                                    <!-- Inline Plan Tag -->
+                                    <span class="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-widest border
+                                        {% if k.plan|lower == 'paid' %}
+                                            bg-indigo-600 text-white border-indigo-700
+                                        {% else %}
+                                            bg-gray-100 text-gray-500 border-gray-200
+                                        {% endif %}">
+                                        {{ k.plan|default:"FREE" }}
+                                    </span>
+                                    <!-- Inline Environment Tag -->
+                                    <span class="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-widest border
+                                        {% if k.environment|lower == 'production' %}
+                                            bg-slate-900 text-white border-slate-900
+                                        {% elif k.environment|lower == 'staging' %}
+                                            bg-amber-100 text-amber-700 border-amber-200
+                                        {% else %}
+                                            bg-blue-50 text-blue-600 border-blue-100
+                                        {% endif %}">
+                                        {{ k.environment|default:"DEV"|slice:":4" }}
+                                    </span>
+                                </div>
                                 <div class="text-[9px] text-gray-400 font-mono">{{ k.key_name }}</div>
                             </div>
                         </div>
@@ -149,7 +172,10 @@
                         <span class="text-[10px] font-mono font-bold text-gray-400 border border-gray-100 bg-gray-50 px-2 py-1 rounded-md">{{ k.key_name }}</span>
                     </td>
                     <td class="px-6 py-5">
-                        <code class="text-[10px] font-mono text-gray-400 bg-gray-50 border border-gray-100 px-2.5 py-1 rounded-lg">{{ k.masked_value }}</code>
+                        <button type="button" onclick="revealKey({{ k.id }})" title="Click to reveal key" class="text-[10px] font-mono text-gray-400 bg-gray-50 border border-gray-100 hover:border-indigo-300 hover:text-indigo-600 hover:bg-indigo-50/50 px-2.5 py-1 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 group/chip">
+                            <span>{{ k.masked_value }}</span>
+                            <svg class="w-3 h-3 opacity-0 group-hover/chip:opacity-100 transition-opacity flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                        </button>
                     </td>
                     <td class="px-6 py-5 min-w-[320px]">
                         {% if k.usage_projects %}
@@ -193,21 +219,65 @@
                             Not linked to any project
                         </div>
                         {% endif %}
+                    <td class="px-6 py-5 text-center">
+                        <div class="flex flex-col items-center gap-1.5">
+                            {% if k.rotation_duration_days %}
+                                <!-- Main Info: Duration Left -->
+                                <div class="flex items-center gap-1.5">
+                                    <div class="text-[12px] font-[900] text-gray-900 uppercase tracking-tight">
+                                        {{ k.rotation_display_text }}
+                                    </div>
+                                    <!-- Contextual History Link -->
+                                    <button type="button" onclick="openHistoryModal({{ k.id }}, '{{ k.key_name|escapejs }}')"
+                                        class="p-1 rounded-md text-gray-300 hover:text-blue-500 hover:bg-blue-50 transition-all"
+                                        title="View Rotation History">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                    </button>
+                                </div>
+
+                                <!-- Secondary Info: Status Badge -->
+                                {% if k.rotation_compliance_status == 'overdue' %}
+                                    <span class="inline-flex items-center gap-1 text-[8px] font-black text-red-600 bg-red-50 border border-red-100 px-1.5 py-0.5 rounded-md uppercase">
+                                        Overdue
+                                    </span>
+                                {% elif k.rotation_compliance_status == 'warning' %}
+                                    <span class="inline-flex items-center gap-1 text-[8px] font-black text-amber-600 bg-amber-50 border border-amber-100 px-1.5 py-0.5 rounded-md uppercase">
+                                        Warning
+                                    </span>
+                                {% else %}
+                                    <span class="inline-flex items-center gap-1 text-[8px] font-black text-green-600 bg-green-50 border border-green-100 px-1.5 py-0.5 rounded-md uppercase">
+                                        Healthy
+                                    </span>
+                                {% endif %}
+                            {% else %}
+                                <span class="text-[9px] font-black text-gray-300 uppercase tracking-widest">No Policy</span>
+                            {% endif %}
+                        </div>
                     </td>
-                    <td class="px-6 py-5">{% include 'dashboard/components/badge.html' with status=k.environment %}</td>
-                    <td class="px-6 py-5">{% include 'dashboard/components/badge.html' with status=k.plan %}</td>
-                    <td class="px-6 py-5 text-right">
-                        <div class="flex items-center justify-end gap-4">
+                    <td class="px-6 py-5 text-right whitespace-nowrap">
+                        <div class="flex items-center justify-end gap-2">
+                            <!-- Edit -->
                             <button type="button" 
-                                onclick="openEditKeyModal({{ k.id }}, '{{ k.service|escapejs }}', '{{ k.key_name|escapejs }}', '{{ k.environment|escapejs }}', '{{ k.status|escapejs }}')"
-                                class="text-[10px] font-black text-gray-300 group-hover:text-indigo-600 uppercase tracking-widest transition-colors flex items-center gap-1">
+                                onclick="openEditKeyModal({{ k.id }}, '{{ k.service|escapejs }}', '{{ k.key_name|escapejs }}', '{{ k.environment|escapejs }}', '{{ k.status|escapejs }}', '{{ k.plan|escapejs }}', '{{ k.limit|escapejs }}', '{{ k.rotation_duration_days|default_if_none:"" }}', '{{ k.notes|escapejs }}', '{{ k.alert_email|default_if_none:""|escapejs }}')"
+                                class="flex items-center gap-1 px-2 py-1 rounded-md text-[9px] font-black uppercase tracking-widest text-indigo-600 bg-indigo-50 hover:bg-indigo-600 hover:text-white transition-all border border-indigo-100">
                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
                                 Edit
                             </button>
+
+                            <!-- Rotate -->
                             <button type="button" onclick="openRotateModal({{ k.id }}, '{{ k.key_name|escapejs }}', '{{ k.service|escapejs }}')"
-                                class="text-[10px] font-black text-gray-300 group-hover:text-amber-500 uppercase tracking-widest transition-colors flex items-center gap-1">
+                                class="flex items-center gap-1 px-2 py-1 rounded-md text-[9px] font-black uppercase tracking-widest text-amber-600 bg-amber-50 hover:bg-amber-600 hover:text-white transition-all border border-amber-100">
                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
                                 Rotate
+                            </button>
+
+                            <!-- Delete -->
+                            <button type="button" onclick="confirmDeleteKey({{ k.id }}, '{{ k.key_name|escapejs }}')"
+                                class="w-7 h-7 rounded-md flex items-center justify-center text-gray-400 hover:bg-red-50 hover:text-red-600 transition-all border border-gray-100 hover:border-red-100"
+                                title="Remove API Key">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
                             </button>
                         </div>
                     </td>
@@ -231,15 +301,15 @@
 <div id="editKeyModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-modal="true">
     <div class="flex min-h-screen items-center justify-center p-4">
         <div class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm" onclick="closeEditKeyModal()"></div>
-        <div class="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-gray-100 text-left">
-            <div class="px-6 py-5 border-b border-gray-50 flex items-center justify-between">
+        <div class="relative w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-gray-100 text-left overflow-hidden">
+            <div class="px-6 py-5 border-b border-gray-50 flex items-center justify-between bg-gray-50/30">
                 <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-500">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
                     </div>
                     <div>
-                        <h3 class="text-sm font-black text-gray-900">Edit External Key</h3>
-                        <p class="text-[10px] text-gray-400 font-medium">Update key identifier and provider</p>
+                        <h3 class="text-sm font-black text-gray-900">Manage External Key</h3>
+                        <p class="text-[10px] text-gray-400 font-medium">Update all attributes for this credential</p>
                     </div>
                 </div>
                 <button onclick="closeEditKeyModal()" class="text-gray-400 hover:text-gray-600 transition-colors">
@@ -249,31 +319,76 @@
 
             <form id="editKeyForm" method="POST" action="">
                 {% csrf_token %}
-                <div class="px-6 py-6 space-y-5">
-                    <div>
-                        <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Provider Name</label>
-                        <input type="text" id="edit_provider" name="provider" required class="w-full px-4 py-2 bg-gray-50 border border-gray-100 rounded-xl text-sm focus:ring-0 focus:border-indigo-500 transition-all font-bold">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Key Identifer (Name)</label>
-                        <input type="text" id="edit_key_name" name="name" required class="w-full px-4 py-2 bg-gray-50 border border-gray-100 rounded-xl text-sm focus:ring-0 focus:border-indigo-500 transition-all font-mono">
-                    </div>
-                    <div class="grid grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Environment</label>
-                            <select id="edit_environment" name="environment" class="w-full px-4 py-2 bg-gray-50 border border-gray-100 rounded-xl text-[11px] font-black uppercase tracking-widest focus:ring-0 focus:border-indigo-500">
-                                <option value="production">Production</option>
-                                <option value="staging">Staging</option>
-                                <option value="development">Development</option>
-                            </select>
+                <div class="px-8 py-6 max-h-[70vh] overflow-y-auto custom-scrollbar">
+                    <div class="grid grid-cols-2 gap-6">
+                        <!-- Left Column -->
+                        <div class="space-y-5">
+                            <div>
+                                <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Provider Name</label>
+                                <input type="text" id="edit_provider" name="provider" required class="w-full px-4 py-2 bg-gray-50 border border-gray-100 rounded-xl text-sm focus:ring-0 focus:border-indigo-500 transition-all font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Key Identifer (Name)</label>
+                                <input type="text" id="edit_key_name" name="name" required class="w-full px-4 py-2 bg-gray-50 border border-gray-100 rounded-xl text-sm focus:ring-0 focus:border-indigo-500 transition-all font-mono">
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Environment</label>
+                                    <select id="edit_environment" name="environment" class="w-full px-4 py-2 bg-gray-50 border border-gray-100 rounded-xl text-[11px] font-black uppercase tracking-widest focus:ring-0 focus:border-indigo-500">
+                                        <option value="production">Production</option>
+                                        <option value="staging">Staging</option>
+                                        <option value="development">Development</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Status</label>
+                                    <select id="edit_status" name="status" class="w-full px-4 py-2 bg-gray-50 border border-gray-100 rounded-xl text-[11px] font-black uppercase tracking-widest focus:ring-0 focus:border-indigo-500">
+                                        <option value="active">Active</option>
+                                        <option value="inactive">Inactive</option>
+                                        <option value="revoked">Revoked</option>
+                                    </select>
+                                </div>
+                            </div>
                         </div>
-                        <div>
-                            <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Status</label>
-                            <select id="edit_status" name="status" class="w-full px-4 py-2 bg-gray-50 border border-gray-100 rounded-xl text-[11px] font-black uppercase tracking-widest focus:ring-0 focus:border-indigo-500">
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
-                                <option value="revoked">Revoked</option>
-                            </select>
+
+                        <!-- Right Column -->
+                        <div class="space-y-5">
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Plan Level</label>
+                                    <select id="edit_plan" name="plan" class="w-full px-4 py-2 bg-gray-50 border border-gray-100 rounded-xl text-[11px] font-black uppercase tracking-widest focus:ring-0 focus:border-indigo-500">
+                                        <option value="free">Free</option>
+                                        <option value="paid">Paid</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Monthly Limit</label>
+                                    <input type="text" id="edit_limit" name="limit" placeholder="Unlimited" class="w-full px-4 py-2 bg-gray-50 border border-gray-100 rounded-xl text-sm focus:ring-0 focus:border-indigo-500 transition-all font-bold">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Rotation Policy (Days)</label>
+                                <input type="number" name="rotation_duration_days" id="edit_rotation_duration_input" 
+                                    placeholder="e.g. 30" 
+                                    class="w-full px-4 py-2 bg-gray-50 border border-gray-100 rounded-xl text-[11px] font-bold focus:ring-0 focus:border-indigo-500 transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
+                                <div class="flex flex-wrap gap-2 mt-2">
+                                    <button type="button" onclick="setEditRotation(30, this)" class="edit-duration-chip px-3 py-1.5 rounded-lg border border-gray-100 bg-gray-50 text-[10px] font-bold text-gray-500 hover:border-indigo-200 hover:bg-indigo-50 transition-all">30d</button>
+                                    <button type="button" onclick="setEditRotation(90, this)" class="edit-duration-chip px-3 py-1.5 rounded-lg border border-gray-100 bg-gray-50 text-[10px] font-bold text-gray-500 hover:border-indigo-200 hover:bg-indigo-50 transition-all">90d</button>
+                                    <button type="button" onclick="setEditRotation(180, this)" class="edit-duration-chip px-3 py-1.5 rounded-lg border border-gray-100 bg-gray-50 text-[10px] font-bold text-gray-500 hover:border-indigo-200 hover:bg-indigo-50 transition-all">180d</button>
+                                    <button type="button" onclick="setEditRotation('', this)" class="edit-duration-chip px-3 py-1.5 rounded-lg border border-gray-100 bg-gray-50 text-[10px] font-bold text-gray-500 hover:border-indigo-200 hover:bg-indigo-50 transition-all">Never</button>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Alert Email (for Rotation)</label>
+                                <input type="email" id="edit_alert_email" name="alert_email" placeholder="manager@company.com" class="w-full px-4 py-2 bg-gray-50 border border-gray-100 rounded-xl text-[11px] focus:ring-0 focus:border-indigo-500 transition-all">
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Internal Notes</label>
+                                <textarea id="edit_notes" name="notes" rows="2" placeholder="Audit trail notes..." class="w-full px-4 py-2 bg-gray-50 border border-gray-100 rounded-xl text-[11px] focus:ring-0 focus:border-indigo-500 transition-all resize-none"></textarea>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -324,6 +439,18 @@
                             class="w-full px-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-0 focus:border-amber-500 transition-all font-mono">
                     </div>
 
+                    <div class="mb-6">
+                        <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2.5">Set New Rotation Policy</label>
+                        <div class="flex flex-wrap gap-2 mb-3">
+                            <button type="button" onclick="setRotateDuration(30, this)" class="rotate-duration-chip px-3 py-1.5 rounded-lg border border-gray-100 bg-gray-50 text-[10px] font-bold text-gray-500 hover:border-amber-200 hover:bg-amber-50 transition-all">30 Days</button>
+                            <button type="button" onclick="setRotateDuration(90, this)" class="rotate-duration-chip px-3 py-1.5 rounded-lg border border-gray-100 bg-gray-50 text-[10px] font-bold text-gray-500 hover:border-amber-200 hover:bg-amber-50 transition-all">90 Days</button>
+                            <button type="button" onclick="setRotateDuration(180, this)" class="rotate-duration-chip px-3 py-1.5 rounded-lg border border-gray-100 bg-gray-50 text-[10px] font-bold text-gray-500 hover:border-amber-200 hover:bg-amber-50 transition-all">180 Days</button>
+                            <button type="button" onclick="setRotateDuration('', this)" class="rotate-duration-chip px-3 py-1.5 rounded-lg border border-gray-100 bg-gray-50 text-[10px] font-bold text-gray-500 hover:border-amber-200 hover:bg-amber-50 transition-all">Never</button>
+                        </div>
+                        <input type="hidden" name="rotation_duration_days" id="rotate_rotation_duration_input">
+                        <p class="text-[9px] text-gray-400 font-medium">Update the compliance cycle for this key.</p>
+                    </div>
+
                     <div class="bg-amber-50 border border-amber-100 rounded-xl px-4 py-3 text-xs text-amber-700 font-medium leading-relaxed">
                         ⚠️ The old value will be permanently replaced.
                     </div>
@@ -351,17 +478,275 @@
         document.getElementById('rotateModal').classList.add('hidden');
     }
 
-    function openEditKeyModal(keyId, provider, keyName, env, status) {
+    function openEditKeyModal(keyId, provider, keyName, env, status, plan, limit, rotation, notes, alertEmail) {
         document.getElementById('edit_provider').value = provider;
         document.getElementById('edit_key_name').value = keyName;
-        document.getElementById('edit_environment').value = env;
-        document.getElementById('edit_status').value = status;
+        document.getElementById('edit_environment').value = (env || 'production').toLowerCase();
+        document.getElementById('edit_status').value = (status || 'active').toLowerCase();
+        document.getElementById('edit_plan').value = (plan || 'free').toLowerCase();
+        document.getElementById('edit_limit').value = limit || 'Unlimited';
+        document.getElementById('edit_notes').value = notes || '';
+        document.getElementById('edit_alert_email').value = alertEmail || '';
         document.getElementById('editKeyForm').action = '/api-keys/' + keyId + '/edit/';
+        
+        // Handle rotation chips
+        const durationInput = document.getElementById('edit_rotation_duration_input');
+        const rotationStr = rotation ? rotation.toString() : '';
+        durationInput.value = rotationStr;
+        
+        document.querySelectorAll('.edit-duration-chip').forEach(chip => {
+            const text = chip.textContent.trim();
+            const chipValue = text.replace('d', '');
+            const isMatch = (rotationStr && chipValue === rotationStr) || (!rotationStr && text === 'Never');
+            
+            if (isMatch) {
+                chip.classList.remove('bg-gray-50', 'border-gray-100', 'text-gray-500');
+                chip.classList.add('bg-indigo-50', 'border-indigo-200', 'text-indigo-600');
+            } else {
+                chip.classList.remove('bg-indigo-50', 'border-indigo-200', 'text-indigo-600');
+                chip.classList.add('bg-gray-50', 'border-gray-100', 'text-gray-500');
+            }
+        });
+
         document.getElementById('editKeyModal').classList.remove('hidden');
     }
     function closeEditKeyModal() {
         document.getElementById('editKeyModal').classList.add('hidden');
     }
+    function setEditRotation(days, btn) {
+        document.getElementById('edit_rotation_duration_input').value = days;
+        document.querySelectorAll('.edit-duration-chip').forEach(chip => {
+            chip.classList.remove('bg-indigo-50', 'border-indigo-200', 'text-indigo-600');
+            chip.classList.add('bg-gray-50', 'border-gray-100', 'text-gray-500');
+        });
+        btn.classList.remove('bg-gray-50', 'border-gray-100', 'text-gray-500');
+        btn.classList.add('bg-indigo-50', 'border-indigo-200', 'text-indigo-600');
+    }
+    function setRotateDuration(days, btn) {
+        document.getElementById('rotate_rotation_duration_input').value = days;
+        document.querySelectorAll('.rotate-duration-chip').forEach(chip => {
+            chip.classList.remove('bg-amber-50', 'border-amber-200', 'text-amber-600');
+            chip.classList.add('bg-gray-50', 'border-gray-100', 'text-gray-500');
+        });
+        btn.classList.remove('bg-gray-50', 'border-gray-100', 'text-gray-500');
+        btn.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-600');
+    }
+
+    function confirmDeleteKey(id, name) {
+        if (confirm(`Are you sure you want to permanently remove the API key "${name}"? This action cannot be undone.`)) {
+            window.location.href = `/api-keys/${id}/delete/`;
+        }
+    }
+
+    // ── Key Reveal Popup ──
+    async function revealKey(id) {
+        const modal = document.getElementById('key-reveal-modal');
+        const modalKeyName = document.getElementById('modal-key-name');
+        const modalKeyValue = document.getElementById('modal-key-value');
+        const copyBtn = document.getElementById('modal-copy-btn');
+        const copyLabel = document.getElementById('modal-copy-label');
+        const loadingSpinner = document.getElementById('modal-loading');
+
+        // Show modal in loading state
+        modal.classList.remove('hidden');
+        setTimeout(() => modal.classList.remove('opacity-0'), 10);
+        loadingSpinner.classList.remove('hidden');
+        modalKeyValue.classList.add('hidden');
+        copyBtn.classList.add('hidden');
+        modalKeyName.textContent = 'Loading...';
+
+        try {
+            const response = await fetch(`/api-keys/${id}/reveal/`, {
+                method: 'POST',
+                headers: { 'X-CSRFToken': '{{ csrf_token }}', 'Content-Type': 'application/json' }
+            });
+            if (!response.ok) throw new Error('Permission denied. You do not have access to view this key.');
+            const data = await response.json();
+
+            modalKeyName.textContent = data.key_name;
+            modalKeyValue.textContent = data.key_value;
+            loadingSpinner.classList.add('hidden');
+            modalKeyValue.classList.remove('hidden');
+            copyBtn.classList.remove('hidden');
+
+            // Wire up copy button
+            copyBtn.onclick = async () => {
+                await navigator.clipboard.writeText(data.key_value);
+                copyLabel.textContent = 'Copied!';
+                copyBtn.classList.add('bg-green-50', 'border-green-200', 'text-green-600');
+                copyBtn.classList.remove('border-gray-200', 'text-gray-500');
+                setTimeout(() => {
+                    copyLabel.textContent = 'Copy';
+                    copyBtn.classList.remove('bg-green-50', 'border-green-200', 'text-green-600');
+                    copyBtn.classList.add('border-gray-200', 'text-gray-500');
+                }, 2000);
+            };
+        } catch (error) {
+            modalKeyName.textContent = 'Access Denied';
+            loadingSpinner.classList.add('hidden');
+            modalKeyValue.textContent = error.message;
+            modalKeyValue.classList.remove('hidden');
+            modalKeyValue.classList.add('text-red-500');
+            copyBtn.classList.add('hidden');
+        }
+    }
+
+    function closeKeyModal() {
+        const modal = document.getElementById('key-reveal-modal');
+        modal.classList.add('opacity-0');
+        setTimeout(() => modal.classList.add('hidden'), 200);
+        // Reset state
+        document.getElementById('modal-key-value').classList.remove('text-red-500');
+    }
+    async function openHistoryModal(id, name) {
+        const modal = document.getElementById('historyModal');
+        const timeline = document.getElementById('historyTimeline');
+        const empty = document.getElementById('historyEmpty');
+        const loading = document.getElementById('historyLoading');
+        const keyDisplay = document.getElementById('historyKeyDisplay');
+
+        modal.classList.remove('hidden');
+        keyDisplay.textContent = 'Key: ' + name;
+        timeline.innerHTML = '';
+        loading.classList.remove('hidden');
+        empty.classList.add('hidden');
+
+        try {
+            const response = await fetch(`/api/api-keys/${id}/rotation-history/`);
+            const data = await response.json();
+            
+            loading.classList.add('hidden');
+            
+            if (data.history.length === 0) {
+                empty.classList.remove('hidden');
+                return;
+            }
+
+            let html = '';
+            data.history.forEach(item => {
+                html += `
+                    <div class="relative pl-8">
+                        <div class="absolute left-0 top-1 w-6 h-6 bg-white border-2 border-blue-500 rounded-full flex items-center justify-center z-10">
+                            <svg class="w-3 h-3 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        </div>
+                        <div class="bg-gray-50/50 border border-gray-100 rounded-xl p-4 transition-all hover:bg-white hover:shadow-md">
+                            <div class="flex justify-between items-start mb-2">
+                                <div class="flex flex-col">
+                                    <span class="text-[10px] font-black text-gray-900 uppercase tracking-widest">${item.rotated_at}</span>
+                                    <span class="text-[8px] font-bold text-blue-500 uppercase tracking-tighter mt-0.5">Policy: ${item.duration}</span>
+                                </div>
+                                <span class="text-[9px] font-bold text-gray-400 bg-white border border-gray-100 px-2 py-0.5 rounded-md">By ${item.rotated_by}</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <div class="text-[8px] font-black text-gray-400 uppercase tracking-widest mb-1">Previous</div>
+                                    <div class="font-mono text-[9px] text-gray-500 line-through opacity-60">${item.old_masked}</div>
+                                </div>
+                                <div>
+                                    <div class="text-[8px] font-black text-blue-500 uppercase tracking-widest mb-1">New Value</div>
+                                    <div class="font-mono text-[9px] text-gray-900 font-bold">${item.new_masked}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            timeline.innerHTML = html;
+        } catch (error) {
+            loading.classList.add('hidden');
+            timeline.innerHTML = `<p class="text-xs text-red-500 font-bold text-center py-4">Failed to load history: ${error.message}</p>`;
+        }
+    }
+
+    function closeHistoryModal() {
+        document.getElementById('historyModal').classList.add('hidden');
+    }
 </script>
+
+<!-- ── Key Reveal Popup Modal ─────────────────────────────────────── -->
+<div id="key-reveal-modal" class="hidden fixed inset-0 z-[200] flex items-center justify-center opacity-0 transition-opacity duration-200">
+    <!-- Backdrop -->
+    <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" onclick="closeKeyModal()"></div>
+
+    <!-- Card -->
+    <div class="relative bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-sm mx-4 p-6">
+        <!-- Header -->
+        <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+                <div class="w-7 h-7 bg-indigo-50 rounded-lg flex items-center justify-center">
+                    <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                </div>
+                <div>
+                    <div class="text-[9px] font-black text-gray-400 uppercase tracking-widest">API Key</div>
+                    <div id="modal-key-name" class="text-xs font-bold text-gray-900">—</div>
+                </div>
+            </div>
+            <button onclick="closeKeyModal()" class="p-1.5 text-gray-300 hover:text-gray-600 hover:bg-gray-50 rounded-lg transition-all">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+
+        <!-- Loading spinner -->
+        <div id="modal-loading" class="py-4 flex justify-center">
+            <svg class="w-5 h-5 animate-spin text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+        </div>
+
+        <!-- Key Value -->
+        <div id="modal-key-value" class="hidden font-mono text-[11px] text-gray-700 bg-gray-50 border border-gray-100 rounded-xl px-4 py-3 break-all leading-relaxed mb-4"></div>
+
+        <!-- Copy Button -->
+        <button id="modal-copy-btn" class="hidden w-full flex items-center justify-center gap-2 px-4 py-2.5 border border-gray-200 text-gray-500 bg-white rounded-xl text-xs font-bold hover:bg-gray-50 transition-all">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+            <span id="modal-copy-label">Copy</span>
+        </button>
+    </div>
+</div>
+
+<!-- ── API Key Rotation History Modal ──────────────────────────────── -->
+<div id="historyModal" class="hidden fixed inset-0 z-50 overflow-y-auto" aria-modal="true">
+    <div class="flex min-h-screen items-center justify-center p-4">
+        <div class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm" onclick="closeHistoryModal()"></div>
+        <div class="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl border border-gray-100 text-left overflow-hidden">
+            <!-- Header -->
+            <div class="px-6 py-5 border-b border-gray-50 bg-gray-50/30 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-500">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-black text-gray-900">Rotation History</h3>
+                        <p id="historyKeyDisplay" class="text-[10px] text-gray-400 font-medium tracking-tight">Viewing past security events for this credential</p>
+                    </div>
+                </div>
+                <button onclick="closeHistoryModal()" class="text-gray-400 hover:text-gray-600 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+
+            <!-- Body (Timeline) -->
+            <div class="px-8 py-6 max-h-[60vh] overflow-y-auto custom-scrollbar">
+                <div id="historyTimeline" class="space-y-6 relative before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-[2px] before:bg-gray-100">
+                    <!-- Timeline items will be injected here -->
+                </div>
+                <div id="historyEmpty" class="hidden text-center py-10">
+                    <div class="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-3">
+                        <svg class="w-6 h-6 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    </div>
+                    <p class="text-xs font-bold text-gray-400 uppercase tracking-widest">No rotation history found</p>
+                </div>
+                <div id="historyLoading" class="flex justify-center py-10">
+                    <svg class="w-6 h-6 animate-spin text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-6 py-4 border-t border-gray-50 flex items-center justify-end bg-gray-50/30">
+                <button onclick="closeHistoryModal()" class="px-6 py-2 bg-gray-900 hover:bg-black text-white rounded-xl text-[11px] font-black uppercase tracking-widest transition-all shadow-lg shadow-gray-100">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 
 {% endblock %}
