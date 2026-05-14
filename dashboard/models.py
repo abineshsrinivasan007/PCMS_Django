@@ -92,6 +92,9 @@ class Config(models.Model):
     type = models.CharField(max_length=20, choices=TYPE_CHOICES, default='string')
     description = models.TextField(blank=True)
 
+    class Meta:
+        unique_together = ('version', 'key')
+
     def __str__(self):
         return f"{self.key} ({self.version})"
 
@@ -111,7 +114,7 @@ class ApiKey(models.Model):
     
     # Core fields
     service = models.CharField(max_length=100)
-    key_name = models.CharField(max_length=255)
+    key_name = models.CharField(max_length=255, unique=True)
     key_value = models.TextField(blank=True)
     masked_value = models.CharField(max_length=255, null=True, blank=True)
     

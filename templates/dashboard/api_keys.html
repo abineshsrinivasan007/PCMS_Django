@@ -88,24 +88,157 @@
             <h1 class="text-2xl font-black text-gray-900 tracking-tight">External API Keys</h1>
             <p class="text-sm text-gray-400 font-medium mt-1">Manage credentials for your external AI and Cloud services</p>
         </div>
-        <button onclick="toggleAddKeyModal()" 
-            class="bg-gray-900 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-black transition-all flex items-center gap-2 shadow-lg shadow-gray-200">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-            Add External Key
-        </button>
+        <div class="flex items-center gap-4">
+            <!-- View Toggle -->
+            <div class="bg-gray-200/50 p-1 rounded-xl flex items-center gap-1 border border-gray-200">
+                <button onclick="switchView('pool')" id="btn-pool" class="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all bg-white text-indigo-600 shadow-sm border border-gray-100">
+                    Global Pool
+                </button>
+                <button onclick="switchView('hub')" id="btn-hub" class="px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all text-gray-500 hover:text-gray-900">
+                    Project Hub
+                </button>
+            </div>
+
+            <button onclick="toggleAddKeyModal()" 
+                class="bg-gray-900 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-black transition-all flex items-center gap-2 shadow-lg shadow-gray-200">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                Add External Key
+            </button>
+        </div>
     </div>
 
-    <!-- Table Section -->
-    <div class="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
+    <!-- Project Hub View -->
+    <div id="hub-view" class="hidden space-y-10">
+        <!-- Projects Grid -->
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-8">
+            {% for entry in project_hub %}
+            <div class="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">
+                <!-- Card Header -->
+                <div class="px-6 py-5 border-b border-gray-50 bg-gray-50/30 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-2xl bg-indigo-600 flex items-center justify-center text-white font-black text-xs shadow-lg shadow-indigo-100">
+                            {{ entry.project.name|slice:":2"|upper }}
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h3 class="text-sm font-black text-gray-900">{{ entry.project.name }}</h3>
+                                <span class="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-widest border border-emerald-200 bg-emerald-50 text-emerald-600">
+                                    {{ entry.project.status }}
+                                </span>
+                            </div>
+                            <p class="text-[10px] text-gray-400 font-medium tracking-tight">{{ entry.project.slug }}</p>
+                        </div>
+                    </div>
+                    <a href="{% url 'project_detail' entry.project.slug %}" class="p-2 text-gray-300 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                    </a>
+                </div>
+
+                <!-- Keys List -->
+                <div class="flex-1">
+                    <table class="w-full table-fixed">
+                        <tbody class="divide-y divide-gray-50">
+                            {% for k in entry.keys %}
+                            <tr class="group/key hover:bg-gray-50/50 transition-all">
+                                <td class="px-6 py-4 w-1/2">
+                                    <div class="flex items-center gap-4">
+                                        <div class="w-8 h-8 rounded-xl {% if k.service|lower == 'openai' %}bg-green-50 text-green-600 border-green-100{% elif k.service|lower == 'mistral' %}bg-purple-50 text-purple-600 border-purple-100{% else %}bg-indigo-50 text-indigo-500 border-indigo-100{% endif %} flex items-center justify-center text-[10px] font-black uppercase border flex-shrink-0">
+                                            {{ k.service|slice:":2" }}
+                                        </div>
+                                        <div class="min-w-0">
+                                            <div class="text-[11px] font-black text-gray-900 truncate">{{ k.key_name }}</div>
+                                            <div class="text-[9px] text-gray-400 font-black uppercase tracking-widest">{{ k.service }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-6 py-4 w-1/3">
+                                    <button onclick="revealKey({{ k.id }})" class="font-mono text-[10px] text-gray-400 bg-gray-50/50 px-3 py-1.5 rounded-lg border border-gray-100 hover:border-indigo-200 hover:text-indigo-600 transition-all whitespace-nowrap">
+                                        {{ k.masked_value }}
+                                    </button>
+                                </td>
+                                <td class="px-6 py-4 text-right">
+                                    <div class="flex items-center justify-end gap-2 opacity-0 group-hover/key:opacity-100 transition-opacity">
+                                        <button onclick="openEditKeyModal({{ k.id }}, '{{ k.service|escapejs }}', '{{ k.key_name|escapejs }}', '{{ k.environment|escapejs }}', '{{ k.status|escapejs }}', '{{ k.plan|escapejs }}', '{{ k.limit|escapejs }}', '{{ k.rotation_duration_days|default_if_none:"" }}', '{{ k.notes|escapejs }}', '{{ k.alert_email|default_if_none:""|escapejs }}')"
+                                            class="p-1.5 rounded-lg text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 transition-all">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                        </button>
+                                        <button onclick="openRotateModal({{ k.id }}, '{{ k.key_name|escapejs }}', '{{ k.service|escapejs }}')"
+                                            class="p-1.5 rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition-all">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Footer -->
+                <div class="px-6 py-3 bg-gray-50/50 border-t border-gray-50 flex items-center justify-between text-[9px] font-black uppercase tracking-widest text-gray-400">
+                    <span>{{ entry.keys|length }} Credential{{ entry.keys|pluralize }}</span>
+                    {% if entry.keys|length > 1 %}
+                    <span class="text-indigo-500">Multi-Key Config</span>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Stand-alone / Global Pool Keys (In Hub View) -->
+        {% if stand_alone_keys %}
+        <div class="mt-16">
+            <div class="flex items-center gap-4 mb-8">
+                <h2 class="text-[11px] font-black text-gray-900 uppercase tracking-widest whitespace-nowrap">Stand-alone Credentials</h2>
+                <div class="h-[1px] flex-1 bg-gray-100"></div>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                {% for k in stand_alone_keys %}
+                <div class="bg-white rounded-3xl border border-gray-100 p-6 shadow-sm hover:shadow-md transition-all group relative overflow-hidden">
+                    <div class="absolute top-0 right-0 p-3">
+                         <span class="px-2 py-1 rounded-lg text-[8px] font-black bg-gray-100 text-gray-400 uppercase tracking-widest border border-gray-50">UNLINKED</span>
+                    </div>
+                    
+                    <div class="flex items-center gap-4 mb-6">
+                        <div class="w-10 h-10 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center text-[10px] font-black text-slate-400 shadow-sm">
+                            {{ k.service|slice:":2"|upper }}
+                        </div>
+                        <div>
+                            <div class="text-sm font-black text-gray-900">{{ k.key_name }}</div>
+                            <div class="text-[10px] font-black text-gray-400 uppercase tracking-widest">{{ k.service }}</div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-4">
+                        <button onclick="revealKey({{ k.id }})" class="flex-1 text-[10px] font-mono text-gray-400 bg-gray-50/50 border border-gray-100 px-4 py-2.5 rounded-xl hover:border-indigo-200 hover:text-indigo-600 transition-all text-left">
+                            {{ k.masked_value }}
+                        </button>
+                        <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button onclick="openEditKeyModal({{ k.id }}, '{{ k.service|escapejs }}', '{{ k.key_name|escapejs }}', '{{ k.environment|escapejs }}', '{{ k.status|escapejs }}', '{{ k.plan|escapejs }}', '{{ k.limit|escapejs }}', '{{ k.rotation_duration_days|default_if_none:"" }}', '{{ k.notes|escapejs }}', '{{ k.alert_email|default_if_none:""|escapejs }}')"
+                                class="p-2 rounded-xl text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 transition-all">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Table Section (Global Pool View - Default) -->
+    <div id="pool-view" class="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
         <table class="api-keys-table w-full">
             <thead class="bg-gray-50/50">
                 <tr>
-                    <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Provider</th>
-                    <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Key Name</th>
-                    <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Value</th>
-                    <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest">Project Usage</th>
-                    <th class="px-6 py-4 text-center text-[10px] font-black text-gray-400 uppercase tracking-widest">Compliance</th>
-                    <th class="px-6 py-4 text-right"></th>
+                    <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest w-[15%]">Provider</th>
+                    <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest w-[15%]">Key Name</th>
+                    <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest w-[15%]">Value</th>
+                    <th class="px-6 py-4 text-left text-[10px] font-black text-gray-400 uppercase tracking-widest w-[30%]">Project Usage</th>
+                    <th class="px-6 py-4 text-center text-[10px] font-black text-gray-400 uppercase tracking-widest w-[15%]">Compliance</th>
+                    <th class="px-6 py-4 text-right w-[10%]"></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-50">
@@ -219,6 +352,7 @@
                             Not linked to any project
                         </div>
                         {% endif %}
+                    </td>
                     <td class="px-6 py-5 text-center">
                         <div class="flex flex-col items-center gap-1.5">
                             {% if k.rotation_duration_days %}
@@ -382,7 +516,7 @@
 
                             <div>
                                 <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1.5">Alert Email (for Rotation)</label>
-                                <input type="email" id="edit_alert_email" name="alert_email" placeholder="manager@company.com" class="w-full px-4 py-2 bg-gray-50 border border-gray-100 rounded-xl text-[11px] focus:ring-0 focus:border-indigo-500 transition-all">
+                                <input type="text" id="edit_alert_email" name="alert_email" placeholder="manager@company.com, tl@company.com" class="w-full px-4 py-2 bg-gray-50 border border-gray-100 rounded-xl text-[11px] focus:ring-0 focus:border-indigo-500 transition-all">
                             </div>
 
                             <div>
@@ -476,6 +610,29 @@
     }
     function closeRotateModal() {
         document.getElementById('rotateModal').classList.add('hidden');
+    }
+
+    function switchView(view) {
+        const hub = document.getElementById('hub-view');
+        const pool = document.getElementById('pool-view');
+        const btnHub = document.getElementById('btn-hub');
+        const btnPool = document.getElementById('btn-pool');
+
+        if (view === 'hub') {
+            hub.classList.remove('hidden');
+            pool.classList.add('hidden');
+            btnHub.classList.add('bg-white', 'text-indigo-600', 'shadow-sm', 'border', 'border-gray-100');
+            btnHub.classList.remove('text-gray-500', 'hover:text-gray-900');
+            btnPool.classList.remove('bg-white', 'text-indigo-600', 'shadow-sm', 'border', 'border-gray-100');
+            btnPool.classList.add('text-gray-500', 'hover:text-gray-900');
+        } else {
+            hub.classList.add('hidden');
+            pool.classList.remove('hidden');
+            btnPool.classList.add('bg-white', 'text-indigo-600', 'shadow-sm', 'border', 'border-gray-100');
+            btnPool.classList.remove('text-gray-500', 'hover:text-gray-900');
+            btnHub.classList.remove('bg-white', 'text-indigo-600', 'shadow-sm', 'border', 'border-gray-100');
+            btnHub.classList.add('text-gray-500', 'hover:text-gray-900');
+        }
     }
 
     function openEditKeyModal(keyId, provider, keyName, env, status, plan, limit, rotation, notes, alertEmail) {

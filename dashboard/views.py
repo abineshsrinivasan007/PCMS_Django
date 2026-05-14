@@ -374,7 +374,9 @@ class ApiKeysListView(LoginRequiredMixin, ListView):
         q = self.request.GET.get('q')
         env = self.request.GET.get('environment')
         
-        from django.db.models import Q
+        from django.db.models import Q, OuterRef, Subquery, Value
+        from django.db.models.functions import Coalesce
+        from .models import Project
         
         if q:
             queryset = queryset.filter(
@@ -385,10 +387,46 @@ class ApiKeysListView(LoginRequiredMixin, ListView):
         if env:
             queryset = queryset.filter(environment=env)
             
-        return queryset.order_by('-created_at')
+        # ── Grouping Logic for "Global Pool" ──
+        # We want keys belonging to the same project to be "assembled" together.
+        # We annotate each key with the name of its first project for sorting.
+        first_project_name = Project.objects.filter(
+            Q(api_keys=OuterRef('pk')) | Q(versions__api_keys=OuterRef('pk'))
+        ).order_by('name').values('name')[:1]
+
+        queryset = queryset.annotate(
+            sort_group=Coalesce(Subquery(first_project_name), Value('zzzz_unlinked'))
+        ).order_by('sort_group', '-created_at')
+
+        return queryset
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        all_keys = self.get_queryset().prefetch_related('projects', 'version__project')
+        
+        # Build Project Hub: Grouping keys by the projects that use them
+        project_hub_map = {}
+        stand_alone_keys = []
+        
+        for key in all_keys:
+            # usage_projects merges M2M projects + version-linked projects
+            projects = key.usage_projects
+            if not projects:
+                stand_alone_keys.append(key)
+            else:
+                for proj in projects:
+                    if proj.id not in project_hub_map:
+                        project_hub_map[proj.id] = {
+                            'project': proj,
+                            'keys': []
+                        }
+                    project_hub_map[proj.id]['keys'].append(key)
+        
+        # Sort projects alphabetically
+        sorted_hub = sorted(project_hub_map.values(), key=lambda x: (x['project'].name or '').lower())
+        
+        context['project_hub'] = sorted_hub
+        context['stand_alone_keys'] = stand_alone_keys
         context['active_count'] = ApiKey.objects.filter(status='active').count()
         context['prod_count'] = ApiKey.objects.filter(environment='production').count()
         context['projects'] = Project.objects.all()
@@ -2279,20 +2317,36 @@ class BillingHubView(LoginRequiredMixin, ListView):
         context.update({'start_date': start_date.strftime('%Y-%m-%d'), 'end_date': end_date.strftime('%Y-%m-%d'), 'period': period})
 
         subs_data = []
+        today = timezone.now().date()
+        week_ago = today - timedelta(days=7)
+
         for sub in context['subscriptions']:
             if sub.provider_name == 'anthropic':
-                spend = DailyCostSummary.objects.filter(date__range=[start_date, end_date]).aggregate(total=Sum('total_cost'))['total'] or Decimal('0')
+                # Official Billing Data
+                total_all_time = AnthropicCostReport.objects.aggregate(total=Sum('actual_cost'))['total'] or Decimal('0')
+                spend_monthly = AnthropicCostReport.objects.filter(period_start__gte=start_date, period_end__lte=end_date).aggregate(total=Sum('actual_cost'))['total'] or Decimal('0')
+                today_spend = AnthropicCostReport.objects.filter(period_start=today).aggregate(total=Sum('actual_cost'))['total'] or Decimal('0')
+                week_spend = AnthropicCostReport.objects.filter(period_start__gte=week_ago).aggregate(total=Sum('actual_cost'))['total'] or Decimal('0')
             elif sub.provider_name == 'openai':
-                spend = OpenAICostReport.objects.filter(date__range=[start_date, end_date]).aggregate(total=Sum('cost'))['total'] or Decimal('0')
+                total_all_time = OpenAICostReport.objects.aggregate(total=Sum('cost'))['total'] or Decimal('0')
+                spend_monthly = OpenAICostReport.objects.filter(date__range=[start_date, end_date]).aggregate(total=Sum('cost'))['total'] or Decimal('0')
+                today_spend = OpenAICostReport.objects.filter(date=today).aggregate(total=Sum('cost'))['total'] or Decimal('0')
+                week_spend = OpenAICostReport.objects.filter(date__range=[week_ago, today]).aggregate(total=Sum('cost'))['total'] or Decimal('0')
             else:
-                spend = Decimal('0')
+                total_all_time = Decimal('0')
+                spend_monthly = Decimal('0')
+                today_spend = Decimal('0')
+                week_spend = Decimal('0')
 
-            usage_pct = int((spend / sub.monthly_budget) * 100) if sub.monthly_budget > 0 else 0
+            usage_pct = int((spend_monthly / sub.monthly_budget) * 100) if sub.monthly_budget > 0 else 0
             subs_data.append({
                 'provider_name': sub.provider_name,
                 'subscription_label': sub.subscription_label,
                 'monthly_budget': sub.monthly_budget,
-                'current_spend': spend,
+                'total_all_time': total_all_time,
+                'current_spend': spend_monthly,
+                'today_spend': today_spend,
+                'week_spend': week_spend,
                 'usage_pct': min(usage_pct, 100),
             })
         

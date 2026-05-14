@@ -220,20 +220,23 @@
                     <tbody class="divide-y divide-gray-50">
                         {% for k in version_api_keys %}
                         <tr class="hover:bg-gray-50/50 transition-colors">
-                            <td class="px-5 py-4">
-                                <div class="text-xs font-bold text-gray-900">{{ k.service }}</div>
+                            <td class="px-5 py-4 w-[15%]">
+                                <div class="text-xs font-black text-gray-900 uppercase tracking-tight">{{ k.service }}</div>
                             </td>
-                            <td class="px-5 py-4">
-                                <div class="text-xs font-medium text-gray-600">{{ k.key_name|default:k.service }}</div>
-                                <div class="text-[9px] font-mono text-gray-400 mt-0.5">({{ k.masked_value|default:"No
-                                    value" }})</div>
+                            <td class="px-5 py-4 w-[30%]">
+                                <div class="text-xs font-bold text-gray-700">{{ k.key_name|default:k.service }}</div>
+                                <div class="text-[10px] font-mono text-gray-400 mt-0.5">{{ k.masked_value|default:"No value" }}</div>
                             </td>
-                            <td class="px-5 py-4">{% include 'dashboard/components/badge.html' with status=k.environment
-                                size='sm' %}</td>
-                            <td class="px-5 py-4">{% include 'dashboard/components/badge.html' with status=k.status
-                                size='sm' %}</td>
-                            <td class="px-5 py-4 text-xs text-gray-500">{{ k.created_at|date:"Y-m-d" }}</td>
-                            <td class="px-5 py-4 text-right">
+                            <td class="px-5 py-4 w-[15%]">
+                                {% include 'dashboard/components/badge.html' with status=k.environment size='sm' %}
+                            </td>
+                            <td class="px-5 py-4 w-[15%]">
+                                {% include 'dashboard/components/badge.html' with status=k.status size='sm' %}
+                            </td>
+                            <td class="px-5 py-4 text-xs text-gray-500 w-[15%]">
+                                {{ k.created_at|date:"Y-m-d" }}
+                            </td>
+                            <td class="px-5 py-4 text-right w-[10%]">
                                 <button onclick="deleteApiKey({{ k.id }}, '{{ k.service|escapejs }}')"
                                     class="text-[10px] font-black text-red-500 hover:text-red-700 uppercase tracking-widest transition-all">
                                     Remove
@@ -242,9 +245,8 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6"
-                                class="px-5 py-16 text-center text-xs text-gray-400 uppercase tracking-widest">
-                                No version keys have been added yet.
+                            <td colspan="6" class="px-5 py-20 text-center text-xs text-gray-400 uppercase tracking-widest font-black">
+                                No version keys assigned
                             </td>
                         </tr>
                         {% endfor %}
@@ -284,20 +286,23 @@
                     <tbody class="divide-y divide-gray-50">
                         {% for k in linked_external_api_keys %}
                         <tr class="hover:bg-gray-50/50 transition-colors">
-                            <td class="px-5 py-4">
-                                <div class="text-xs font-bold text-gray-900">{{ k.service }}</div>
+                            <td class="px-5 py-4 w-[15%]">
+                                <div class="text-xs font-black text-gray-900 uppercase tracking-tight">{{ k.service }}</div>
                             </td>
-                            <td class="px-5 py-4">
-                                <div class="text-xs font-medium text-gray-600">{{ k.key_name|default:k.service }}</div>
-                                <div class="text-[9px] font-mono text-gray-400 mt-0.5">({{ k.masked_value|default:"No
-                                    value" }})</div>
+                            <td class="px-5 py-4 w-[30%]">
+                                <div class="text-xs font-bold text-gray-700">{{ k.key_name|default:k.service }}</div>
+                                <div class="text-[10px] font-mono text-gray-400 mt-0.5">{{ k.masked_value|default:"No value" }}</div>
                             </td>
-                            <td class="px-5 py-4">{% include 'dashboard/components/badge.html' with status=k.environment
-                                size='sm' %}</td>
-                            <td class="px-5 py-4">{% include 'dashboard/components/badge.html' with status=k.status
-                                size='sm' %}</td>
-                            <td class="px-5 py-4 text-xs text-gray-500">{{ k.created_at|date:"Y-m-d" }}</td>
-                            <td class="px-5 py-4 text-right">
+                            <td class="px-5 py-4 w-[15%]">
+                                {% include 'dashboard/components/badge.html' with status=k.environment size='sm' %}
+                            </td>
+                            <td class="px-5 py-4 w-[15%]">
+                                {% include 'dashboard/components/badge.html' with status=k.status size='sm' %}
+                            </td>
+                            <td class="px-5 py-4 text-xs text-gray-500 w-[15%]">
+                                {{ k.created_at|date:"Y-m-d" }}
+                            </td>
+                            <td class="px-5 py-4 text-right w-[10%]">
                                 <button onclick="unlinkApiKey({{ k.id }}, '{{ k.service|escapejs }}')"
                                     class="text-[10px] font-black text-red-500 hover:text-red-700 uppercase tracking-widest transition-all">
                                     Remove
@@ -306,9 +311,8 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6"
-                                class="px-5 py-16 text-center text-xs text-gray-400 uppercase tracking-widest">
-                                No external API keys are linked to this project.
+                            <td colspan="6" class="px-5 py-20 text-center text-xs text-gray-400 uppercase tracking-widest font-black">
+                                No external keys linked
                             </td>
                         </tr>
                         {% endfor %}
@@ -979,6 +983,8 @@
     }
 
     // --- DRAG AND DROP LOGIC ---
+    let autoScrollInterval = null;
+
     function handleDragStart(e, configId) {
         e.dataTransfer.setData('configId', configId);
         e.dataTransfer.effectAllowed = 'move';
@@ -988,6 +994,34 @@
         row.style.opacity = '0.4';
         row.classList.add('ring-2', 'ring-indigo-500', 'ring-inset');
     }
+
+    // Auto-scroll when dragging near screen edges
+    document.addEventListener('dragover', (e) => {
+        const threshold = 120;
+        const speed = 12;
+        
+        if (e.clientY < threshold) {
+            if (!autoScrollInterval) {
+                autoScrollInterval = setInterval(() => window.scrollBy(0, -speed), 16);
+            }
+        } else if (e.clientY > window.innerHeight - threshold) {
+            if (!autoScrollInterval) {
+                autoScrollInterval = setInterval(() => window.scrollBy(0, speed), 16);
+            }
+        } else {
+            stopAutoScroll();
+        }
+    });
+
+    function stopAutoScroll() {
+        if (autoScrollInterval) {
+            clearInterval(autoScrollInterval);
+            autoScrollInterval = null;
+        }
+    }
+
+    document.addEventListener('dragend', stopAutoScroll);
+    document.addEventListener('drop', stopAutoScroll);
 
     function handleDragOver(e) {
         e.preventDefault();
@@ -1005,6 +1039,7 @@
 
     async function handleDrop(e, groupName) {
         e.preventDefault();
+        stopAutoScroll();
         const configId = e.dataTransfer.getData('configId');
         const target = e.currentTarget;
 

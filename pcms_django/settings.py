@@ -179,15 +179,11 @@ if not DEBUG:
     SECURE_HSTS_PRELOAD = True
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
-# ── Gmail SMTP Email Configuration ──────────────────────────────────────────
-# Set these environment variables:
-#   PCMS_EMAIL_USER     → your Gmail address (e.g. alerts@lumina.com)
-#   PCMS_EMAIL_PASSWORD → Gmail App Password (16-char, no spaces)
-
+# ── Zoho Mail (India) SMTP Configuration ─────────────────────────────────────
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = ''
-EMAIL_PORT = ""
+EMAIL_HOST = 'smtp.zoho.in'
+EMAIL_PORT = 587
 EMAIL_USE_TLS = True
-EMAIL_HOST_USER = os.getenv('PCMS_EMAIL_USER', '')
-EMAIL_HOST_PASSWORD = os.getenv('PCMS_EMAIL_PASSWORD', '')
+EMAIL_HOST_USER = 'abinesh.srinivasan@luminad.com'
+EMAIL_HOST_PASSWORD = 'q8BhvFZeRmrz'
 DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
