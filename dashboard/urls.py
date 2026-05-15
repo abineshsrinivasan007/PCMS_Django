@@ -13,6 +13,7 @@ urlpatterns = [
     path('projects/<int:pk>/edit/', views.edit_project, name='edit_project'),
     path('projects/<int:pk>/export/', views.export_project_data, name='export_project_data'),
     path('projects/<int:pk>/delete/', views.delete_project, name='delete_project'),
+    path('projects/<int:pk>/reveal-token/', views.reveal_project_token, name='reveal_project_token'),
     path('projects/<int:project_id>/clients/<int:client_id>/toggle/', views.toggle_project_client, name='toggle_project_client'),
     path('api-keys/<int:pk>/edit/', views.edit_api_key, name='edit_api_key'),
     path('api-keys/<int:pk>/reveal/', views.reveal_api_key, name='reveal_api_key'),

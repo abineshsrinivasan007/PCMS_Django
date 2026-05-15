@@ -99,10 +99,10 @@
                 </button>
             </div>
 
-            <button onclick="toggleAddKeyModal()" 
-                class="bg-gray-900 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-black transition-all flex items-center gap-2 shadow-lg shadow-gray-200">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                Add External Key
+            <button onclick="toggleModal('addExternalKeyModal')"
+                class="bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-lg shadow-slate-200 hover:bg-black transition-all flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                Add Master Key
             </button>
         </div>
     </div>
@@ -248,27 +248,27 @@
                         <div class="flex items-center gap-3">
                             <div class="relative">
                                 {% if k.service|lower == "openai" %}
-                                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-green-400 to-emerald-600 flex items-center justify-center text-white font-bold text-[10px]">
-                                        🤖
+                                    <div class="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 font-bold text-[10px] uppercase">
+                                        OP
                                     </div>
                                 {% elif k.service|lower == "mistral" %}
-                                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-400 to-pink-600 flex items-center justify-center text-white font-bold text-[10px]">
-                                        ✨
+                                    <div class="w-8 h-8 rounded-lg bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600 font-bold text-[10px] uppercase">
+                                        MI
                                     </div>
                                 {% elif k.service|lower == "stripe" %}
-                                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-400 to-indigo-600 flex items-center justify-center text-white font-bold text-[10px]">
-                                        💳
+                                    <div class="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 font-bold text-[10px] uppercase">
+                                        ST
                                     </div>
                                 {% elif k.service|lower == "aws" %}
-                                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-400 to-amber-600 flex items-center justify-center text-white font-bold text-[10px]">
-                                        ☁️
+                                    <div class="w-8 h-8 rounded-lg bg-orange-50 border border-orange-100 flex items-center justify-center text-orange-600 font-bold text-[10px] uppercase">
+                                        AW
                                     </div>
                                 {% elif k.service|lower == "google" %}
-                                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-red-400 to-pink-600 flex items-center justify-center text-white font-bold text-[10px]">
-                                        🔍
+                                    <div class="w-8 h-8 rounded-lg bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 font-bold text-[10px] uppercase">
+                                        GO
                                     </div>
                                 {% else %}
-                                    <div class="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-500 font-bold text-[10px] uppercase">
+                                    <div class="w-8 h-8 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-500 font-bold text-[10px] uppercase">
                                         {{ k.service|slice:":2" }}
                                     </div>
                                 {% endif %}
@@ -277,22 +277,22 @@
                                 <div class="flex items-center gap-2">
                                     <div class="text-sm font-bold text-gray-900">{{ k.service }}</div>
                                     <!-- Inline Plan Tag -->
-                                    <span class="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-widest border
+                                    <span class="px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase tracking-widest border
                                         {% if k.plan|lower == 'paid' %}
-                                            bg-indigo-600 text-white border-indigo-700
+                                            bg-indigo-50 text-indigo-600 border-indigo-100
                                         {% else %}
-                                            bg-gray-100 text-gray-500 border-gray-200
+                                            bg-gray-50 text-gray-400 border-gray-100
                                         {% endif %}">
                                         {{ k.plan|default:"FREE" }}
                                     </span>
                                     <!-- Inline Environment Tag -->
-                                    <span class="px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-widest border
+                                    <span class="px-1.5 py-0.5 rounded-md text-[8px] font-black uppercase tracking-widest border
                                         {% if k.environment|lower == 'production' %}
-                                            bg-slate-900 text-white border-slate-900
+                                            bg-slate-100 text-slate-700 border-slate-200
                                         {% elif k.environment|lower == 'staging' %}
-                                            bg-amber-100 text-amber-700 border-amber-200
+                                            bg-amber-50 text-amber-600 border-amber-100
                                         {% else %}
-                                            bg-blue-50 text-blue-600 border-blue-100
+                                            bg-blue-50 text-blue-500 border-blue-100
                                         {% endif %}">
                                         {{ k.environment|default:"DEV"|slice:":4" }}
                                     </span>

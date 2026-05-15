@@ -1059,6 +1059,25 @@ def reveal_api_key(request, pk):
 
 @login_required
 @require_POST
+def reveal_project_token(request, pk):
+    project = get_object_or_404(Project, pk=pk)
+    # RBAC: only admins, staff, or project managers can reveal the project token
+    if not (request.user.is_superuser or request.user.is_staff):
+        from .models import ProjectMember
+        membership = ProjectMember.objects.filter(user=request.user, project=project).first()
+        if not membership or membership.role not in ('manager', 'team_lead'):
+            return JsonResponse({'error': 'Permission denied. Only Project Managers can reveal the token.'}, status=403)
+
+    return JsonResponse({
+        'id': project.id,
+        'name': project.name,
+        'token': project.api_token,
+        'masked_token': project.masked_token,
+    })
+
+
+@login_required
+@require_POST
 def edit_config(request, pk):
     config = get_object_or_404(Config, pk=pk)
     # RBAC check
