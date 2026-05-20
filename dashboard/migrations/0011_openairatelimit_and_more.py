@@ -20,14 +20,6 @@ class Migration(migrations.Migration):
                 ('updated_at', models.DateTimeField(auto_now=True)),
             ],
         ),
-        migrations.AlterUniqueTogether(
-            name='apikeycostsummary',
-            unique_together={('year_month', 'api_key_name', 'provider')},
-        ),
-        migrations.AlterUniqueTogether(
-            name='dailycostsummary',
-            unique_together={('date', 'model', 'provider', 'api_key_name')},
-        ),
         migrations.AddField(
             model_name='apikeycostsummary',
             name='provider',
@@ -61,6 +53,14 @@ class Migration(migrations.Migration):
         migrations.AlterUniqueTogether(
             name='modelpricing',
             unique_together={('provider', 'model_family')},
+        ),
+        migrations.AlterUniqueTogether(
+            name='apikeycostsummary',
+            unique_together={('year_month', 'api_key_name', 'provider')},
+        ),
+        migrations.AlterUniqueTogether(
+            name='dailycostsummary',
+            unique_together={('date', 'model', 'provider', 'api_key_name')},
         ),
         migrations.CreateModel(
             name='OpenAIUsage',

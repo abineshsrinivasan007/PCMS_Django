@@ -10,6 +10,10 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
+        migrations.AlterUniqueTogether(
+            name='teammembership',
+            unique_together=None,
+        ),
         migrations.RemoveField(
             model_name='team',
             name='department',
@@ -25,10 +29,6 @@ class Migration(migrations.Migration):
         migrations.RemoveField(
             model_name='teammembership',
             name='team',
-        ),
-        migrations.AlterUniqueTogether(
-            name='teammembership',
-            unique_together=None,
         ),
         migrations.RemoveField(
             model_name='teammembership',
