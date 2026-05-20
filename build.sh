@@ -11,5 +11,5 @@ python manage.py collectstatic --no-input
 # Run migrations
 python manage.py migrate
 
-# Automatically create a superuser if it doesn't exist
-python manage.py shell -c "import os; from django.contrib.auth import get_user_model; User = get_user_model(); User.objects.filter(username='admin').exists() or User.objects.create_superuser('admin', os.getenv('SUPERUSER_EMAIL', 'admin@example.com'), os.getenv('SUPERUSER_PASSWORD', 'adminpassword123'))"
+# Automatically create or update the superuser to match the Render environment variables
+python manage.py shell -c "import os; from django.contrib.auth import get_user_model; User = get_user_model(); u, created = User.objects.get_or_create(username='admin', defaults={'email': os.getenv('SUPERUSER_EMAIL', 'admin@example.com')}); u.set_password(os.getenv('SUPERUSER_PASSWORD', 'adminpassword123')); u.is_superuser = True; u.is_staff = True; u.save()"
